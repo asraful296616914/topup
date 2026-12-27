@@ -19,6 +19,9 @@
     $('accName').textContent = 'Hi, ' + (name || 'User');
     $('accMail').textContent = user.email || '';
     if (pic) { var im = document.createElement('img'); im.src = pic; im.alt = 'Profile'; $('accAv').innerHTML = ''; $('accAv').appendChild(im); }
+    sb.from('wallets').select('balance').maybeSingle().then(function (w) {
+      if (window.setProfile) window.setProfile({ loggedIn: true, name: name, email: user.email, avatar: pic, balance: w.data ? w.data.balance : 0 });
+    });
     var lo = $('accLo');
     lo.querySelector('span').textContent = 'Logout';
     lo.querySelector('use').setAttribute('href', '#a-power');
@@ -26,6 +29,7 @@
   }
   function start() {
     var sb = window.supabase.createClient(URL_, KEY, { auth: { flowType: 'pkce' } });
+    window.FFX_SB = sb;
     $('lgGoogle').onclick = function () {
       sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } })
         .then(function (r) { if (r.error) toast('লগইন করা যায়নি'); });
