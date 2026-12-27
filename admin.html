@@ -368,7 +368,8 @@ async function enter(){
 }
 
 var SECTIONS=[
-  {id:'site',title:'Site Editor',icon:'edit',render:renderSite}
+  {id:'site',title:'Site Editor',icon:'edit',render:renderSite},
+  {id:'paymentImages',title:'Payment Images',icon:'img',render:renderPaymentImages}
 ];
 
 function openMenu(){
@@ -591,9 +592,13 @@ function editLogo(){
       hint:'PNG / JPG / WEBP, max 3MB',
       after:function(){drawSite()}
     }));
-    b.appendChild(imageCard({key:'payBkash',title:'bKash payment box image',round:false,maxDim:512,square:false,desc:'Shown on the Add Money payment page.',hint:'PNG / JPG / WEBP, max 3MB',after:function(){}}));
-    b.appendChild(imageCard({key:'payNagad',title:'Nagad payment box image',round:false,maxDim:512,square:false,desc:'Shown on the Add Money payment page.',hint:'PNG / JPG / WEBP, max 3MB',after:function(){}}));
   });
+}
+
+function renderPaymentImages(root){
+  root.innerHTML='<h2 class="sec-title">Payment Images</h2><p class="d" style="color:var(--mu);font-size:13px;line-height:1.6;margin:0 2px 16px">Manage the images shown when customers choose bKash or Nagad in Wallet → Add Money. Changes are saved to the existing payment image settings.</p>';
+  root.appendChild(imageCard({key:'payBkash',title:'bKash payment box image',round:false,maxDim:512,square:false,desc:'Shown in the bKash Add Money payment section.',hint:'PNG / JPG / WEBP, max 3MB',after:function(){}}));
+  root.appendChild(imageCard({key:'payNagad',title:'Nagad payment box image',round:false,maxDim:512,square:false,desc:'Shown in the Nagad Add Money payment section.',hint:'PNG / JPG / WEBP, max 3MB',after:function(){}}));
 }
 
 function editBanners(){
