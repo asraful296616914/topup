@@ -1,15 +1,15 @@
 // bKash / Nagad পেমেন্ট পেজ
 (function () {
-  var css = '.fp{position:fixed;inset:0;z-index:100000;overflow:auto;background:#eef4fd;font-family:inherit;color:#6b7c99;text-align:center}'
+  var css = '.fp{position:fixed;inset:0;z-index:100000;overflow:auto;background:#f3eefd;font-family:inherit;color:#6b7c99;text-align:center}'
   + '.fp *{box-sizing:border-box}.fp-in{max-width:440px;margin:0 auto;padding:30px 24px 110px}'
-  + '.fp-top{display:flex;justify-content:space-between;background:#fafcff;border-radius:12px;padding:14px 20px}.fp-top button{border:0;background:none;font-size:24px;color:#6b7c99}'
+  + '.fp-top{display:flex;justify-content:space-between;background:#fcfaff;border-radius:12px;padding:14px 20px}.fp-top button{border:0;background:none;font-size:24px;color:#6b7c99}'
   + '.fp-pill{width:120px;height:80px;margin:28px auto 10px;background:#fff;border-radius:40px;display:flex;align-items:center;justify-content:center;overflow:hidden}.fp-pill img{max-width:92px;max-height:64px}'
-  + '.fp h2{margin:10px 0 40px;font-size:26px}.fp-bar{background:#004db8;color:#fff;padding:13px;border-radius:8px}'
+  + '.fp h2{margin:10px 0 40px;font-size:26px}.fp-bar{background:#3d00b8;color:#fff;padding:13px;border-radius:8px}'
   + '.fp-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px;padding:0 4px}'
-  + '.fp-box{height:80px;background:#fff;border:2px solid #e8ebf0;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#444;padding:6px}.fp-box.on{border-color:#004db8}.fp-box img{max-width:100%;max-height:64px}'
-  + '.fp-pay{position:fixed;left:0;right:0;bottom:0;border:0;border-radius:24px 24px 0 0;background:#d6e5ff;color:#0a57c2;font-size:20px;font-weight:700;padding:26px}'
+  + '.fp-box{height:80px;background:#fff;border:2px solid #ebe8f0;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#444;padding:6px}.fp-box.on{border-color:#3d00b8}.fp-box img{max-width:100%;max-height:64px}'
+  + '.fp-pay{position:fixed;left:0;right:0;bottom:0;border:0;border-radius:24px 24px 0 0;background:#e6d6ff;color:#470ac2;font-size:20px;font-weight:700;padding:26px}'
   + '.fp-card{background:#fff;border-radius:10px;margin-top:14px;padding:14px 18px;text-align:left;display:flex;align-items:center;gap:20px;font-size:20px;font-weight:700}'
-  + '.fp-ban{height:80px;margin-top:14px;justify-content:center;border:1px solid #e8ebf0;border-radius:28px}'
+  + '.fp-ban{height:80px;margin-top:14px;justify-content:center;border:1px solid #ebe8f0;border-radius:28px}'
   + '.fp-col{margin-top:14px;border-radius:10px;padding:34px 20px 14px;color:#fff;text-align:left}.fp-col h3{text-align:center;margin:0 0 20px}'
   + '.fp-col input{width:100%;padding:17px;border:2px solid #efa9bd;border-radius:10px;font-size:16px;background:#fff;color:#111}'
   + '.fp-col ul{list-style:disc;padding-left:18px;margin:20px 0 0}.fp-col li{padding:15px 0;border-bottom:1px solid rgba(0,0,0,.08);line-height:1.7}.fp-col b{color:#ffe566;margin-left:6px}'
@@ -58,7 +58,7 @@
       sb.from('payment_settings').select('bkash,nagad').single().then(function (r) {
         if (r.error) { alertBox('নম্বর আনা যায়নি।'); return; }
         var num = String(r.data[k]).replace(/[^0-9+]/g, ''), amt = Number(amount);
-        page('‹', '<div class="fp-box fp-ban"></div><div class="fp-card"><div class="fp-pill" style="margin:0;border:2px solid #e8edf8;height:74px;width:74px"></div>Wallet</div><div class="fp-card">৳ ' + amt + '</div>'
+        page('‹', '<div class="fp-box fp-ban"></div><div class="fp-card"><div class="fp-pill" style="margin:0;border:2px solid #efe8f8;height:74px;width:74px"></div>Wallet</div><div class="fp-card">৳ ' + amt + '</div>'
           + '<div class="fp-col" style="background:' + m[1] + '"><h3>ট্রানজেকশন আইডি দিন</h3><input placeholder="ট্রানজেকশন আইডি দিন"><ul>'
           + '<li>' + m[2] + ' ডায়াল করে আপনার ' + m[0] + ' মোবাইল মেনুতে যান অথবা ' + m[0] + ' অ্যাপ খুলুন।</li><li>Send Money -এ ক্লিক করুন।</li>'
           + '<li>এই নম্বরে টাকা পাঠান।<b>' + num + '</b><button class="fp-copy">⧉ কপি</button></li><li>টাকার পরিমাণঃ<b>' + amt + '</b></li>'
