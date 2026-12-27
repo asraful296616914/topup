@@ -70,7 +70,9 @@ const IMAGES = {
   lu:       { file: 'LEVEL UP PASS.jpg',      prefix: 'img-lu' },
   in:       { file: 'INDONESIA SERVER.jpg',   prefix: 'img-in' },
   uc:       { file: 'uid checker.jpg',        prefix: 'img-uc' },
-  pop:      { file: 'Notification.jpg',       prefix: 'img-pop' }
+  pop:      { file: 'Notification.jpg',       prefix: 'img-pop' },
+  payBkash: { file: 'pay-bkash.png',          prefix: 'img-bkash' },
+  payNagad: { file: 'pay-nagad.png',          prefix: 'img-nagad' }
 };
 const IMG_KEYS = Object.keys(IMAGES);
 

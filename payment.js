@@ -1,45 +1,75 @@
-// bKash / Nagad পেমেন্ট পেজ (Add Money)
+// bKash / Nagad পেমেন্ট পেজ
 (function () {
-  function el(tag, css, text) { var e = document.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; }
+  var css = '.fp{position:fixed;inset:0;z-index:100000;overflow:auto;background:#eef4fd;font-family:inherit;color:#6b7c99;text-align:center}'
+  + '.fp *{box-sizing:border-box}.fp-in{max-width:440px;margin:0 auto;padding:30px 24px 110px}'
+  + '.fp-top{display:flex;justify-content:space-between;background:#fafcff;border-radius:12px;padding:14px 20px}.fp-top button{border:0;background:none;font-size:24px;color:#6b7c99}'
+  + '.fp-pill{width:120px;height:80px;margin:28px auto 10px;background:#fff;border-radius:40px;display:flex;align-items:center;justify-content:center;overflow:hidden}.fp-pill img{max-width:92px;max-height:64px}'
+  + '.fp h2{margin:10px 0 40px;font-size:26px}.fp-bar{background:#004db8;color:#fff;padding:13px;border-radius:8px}'
+  + '.fp-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px;padding:0 4px}'
+  + '.fp-box{height:80px;background:#fff;border:2px solid #e8ebf0;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#444;padding:6px}.fp-box.on{border-color:#004db8}.fp-box img{max-width:100%;max-height:64px}'
+  + '.fp-pay{position:fixed;left:0;right:0;bottom:0;border:0;border-radius:24px 24px 0 0;background:#d6e5ff;color:#0a57c2;font-size:20px;font-weight:700;padding:26px}'
+  + '.fp-card{background:#fff;border-radius:10px;margin-top:14px;padding:14px 18px;text-align:left;display:flex;align-items:center;gap:20px;font-size:20px;font-weight:700}'
+  + '.fp-ban{height:80px;margin-top:14px;justify-content:center;border:1px solid #e8ebf0;border-radius:28px}'
+  + '.fp-col{margin-top:14px;border-radius:10px;padding:34px 20px 14px;color:#fff;text-align:left}.fp-col h3{text-align:center;margin:0 0 20px}'
+  + '.fp-col input{width:100%;padding:17px;border:2px solid #efa9bd;border-radius:10px;font-size:16px;background:#fff;color:#111}'
+  + '.fp-col ul{list-style:disc;padding-left:18px;margin:20px 0 0}.fp-col li{padding:15px 0;border-bottom:1px solid rgba(0,0,0,.08);line-height:1.7}.fp-col b{color:#ffe566;margin-left:6px}'
+  + '.fp-copy{display:block;margin-top:6px;border:0;border-radius:6px;padding:7px 18px;background:rgba(0,0,0,.2);color:#fff;font-weight:700}'
+  + '.fp-ver{width:100%;border:0;border-radius:10px;margin-top:22px;padding:18px;background:#a01f26;color:#fff;font-size:18px;font-weight:700}'
+  + '.fp-al{position:fixed;top:12px;right:12px;max-width:80%;z-index:100001;display:flex;gap:12px;align-items:center;padding:14px;border-radius:5px;color:#fff;text-align:left}';
+  function $(q, r) { return r.querySelector(q); }
   function alertBox(msg, ok) {
-    var b = el('div', 'position:fixed;top:16px;right:12px;max-width:80%;z-index:100001;padding:14px 16px;border-radius:8px;color:#fff;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25);background:' + (ok ? '#15803d' : '#b23a3a'), (ok ? '✅ ' : '⚠️ ') + msg);
-    document.body.appendChild(b); setTimeout(function () { b.remove(); }, 4500);
+    var b = document.createElement('div'); b.className = 'fp-al'; b.style.background = ok ? '#15803d' : 'rgba(184,70,60,.92)';
+    b.innerHTML = '<svg width="30" height="34" viewBox="0 0 24 28"><path fill="#fff" d="M12 0 23 4v9c0 8-6 13-11 15C7 26 1 21 1 13V4z"/><path fill="#b8463c" d="M10.5 7h3v9h-3zm0 11h3v3h-3z"/></svg><span></span>';
+    b.lastChild.textContent = msg; document.body.appendChild(b); setTimeout(function () { b.remove(); }, 4500);
   }
-  var BTN = 'display:block;width:100%;border:0;border-radius:12px;padding:15px;margin-top:12px;font-size:17px;font-weight:700;color:#fff;background:';
+  function src(id) { var i = document.getElementById(id); return i ? i.getAttribute('src') : ''; }
+  // ছবি না থাকলে নাম দেখাবে
+  function pic(box, url, name) {
+    box.textContent = name; if (!url) return;
+    var i = new Image(); i.onload = function () { box.textContent = ''; box.appendChild(i); }; i.alt = name; i.src = url;
+  }
+  var M = { bkash: ['bKash', '#be3a70', '*247#', 'payImgBkash'], nagad: ['Nagad', '#cd3430', '*167#', 'payImgNagad'] };
 
   function open(amount) {
     var sb = window.FFX_SB;
     if (!sb) { alertBox('একটু পরে আবার চেষ্টা করুন।'); return; }
-    var wrap = el('div', 'position:fixed;inset:0;z-index:100000;overflow:auto;background:#f1f5fd;color:#111;padding:16px');
-    var box = el('div', 'max-width:440px;margin:0 auto;text-align:center');
-    wrap.appendChild(box); document.body.appendChild(wrap);
-    function head() {
-      box.textContent = '';
-      var x = el('button', 'float:right;border:0;background:none;font-size:26px', '✕'); x.onclick = function () { wrap.remove(); }; box.appendChild(x);
-      var logo = document.querySelector('header img');
-      if (logo) { var im = el('img', 'display:block;clear:both;height:80px;max-width:70%;object-fit:contain;margin:0 auto'); im.src = logo.src; box.appendChild(im); }
-      box.appendChild(el('h2', 'clear:both;margin:12px 0', '৳ ' + amount));
+    var logo = document.querySelector('header img'), logoUrl = logo ? logo.src : '';
+    var wrap = document.createElement('div'); wrap.className = 'fp'; document.body.appendChild(wrap);
+    function page(icon, body) {
+      wrap.innerHTML = '<div class="fp-in"><div class="fp-top"><button class="fp-back">' + icon + '</button><button class="fp-x">✕</button></div>' + body + '</div>';
+      $('.fp-x', wrap).onclick = function () { wrap.remove(); };
+      wrap.scrollTop = 0;
     }
     function choose() {
-      head();
-      [['bkash', 'bKash', '#d12a6b', '*247#'], ['nagad', 'Nagad', '#d1342f', '*167#']].forEach(function (m) {
-        var b = el('button', BTN + m[2], m[1]); b.onclick = function () { pay(m); }; box.appendChild(b);
+      var picked = '';
+      page('⌂', '<div class="fp-pill"></div><h2>Wallet</h2><div class="fp-bar">মোবাইল ব্যাংকিং</div><div class="fp-grid"></div><button class="fp-pay"></button>');
+      $('.fp-back', wrap).onclick = function () { wrap.remove(); };
+      pic($('.fp-pill', wrap), logoUrl, '');
+      Object.keys(M).forEach(function (k) {
+        var b = document.createElement('button'); b.className = 'fp-box'; pic(b, src(M[k][3]), M[k][0]);
+        b.onclick = function () { picked = k; [].forEach.call(wrap.querySelectorAll('.fp-box'), function (x) { x.classList.toggle('on', x === b); }); };
+        $('.fp-grid', wrap).appendChild(b);
       });
+      var p = $('.fp-pay', wrap); p.textContent = 'পে করুন ' + Number(amount).toFixed(2);
+      p.onclick = function () { if (picked) pay(picked); else alertBox('পেমেন্ট মাধ্যম বাছাই করুন।'); };
     }
-    function pay(m) {
+    function pay(k) {
+      var m = M[k];
       sb.from('payment_settings').select('bkash,nagad').single().then(function (r) {
         if (r.error) { alertBox('নম্বর আনা যায়নি।'); return; }
-        var num = r.data[m[0]];
-        head();
-        var card = el('div', 'background:' + m[2] + ';color:#fff;border-radius:14px;padding:18px;text-align:left;line-height:1.9');
-        card.appendChild(el('h3', 'text-align:center;margin:0 0 10px', 'ট্রানজেকশন আইডি দিন'));
-        var inp = el('input', 'width:100%;box-sizing:border-box;padding:14px;border:0;border-radius:10px;font-size:16px;color:#111;background:#fff'); inp.placeholder = 'ট্রানজেকশন আইডি দিন'; card.appendChild(inp);
-        [m[3] + ' ডায়াল করুন অথবা ' + m[1] + ' অ্যাপ খুলুন।', 'Send Money-তে ক্লিক করুন।', 'এই নম্বরে টাকা পাঠান: ' + num, 'টাকার পরিমাণ: ' + amount, 'আপনার PIN দিয়ে নিশ্চিত করুন।', 'ট্রানজেকশন আইডি লিখে ভেরিফাই চাপুন।'].forEach(function (t) { card.appendChild(el('div', 'border-top:1px solid rgba(255,255,255,.2);padding:6px 0', '• ' + t)); });
-        var cp = el('button', BTN + 'rgba(0,0,0,.25)', 'নম্বর কপি করুন'); cp.onclick = function () { navigator.clipboard.writeText(num).then(function () { alertBox('নম্বর কপি হয়েছে।', true); }); }; card.appendChild(cp);
-        box.appendChild(card);
-        var v = el('button', BTN + '#9f1d24', 'ভেরিফাই');
+        var num = String(r.data[k]).replace(/[^0-9+]/g, ''), amt = Number(amount);
+        page('‹', '<div class="fp-box fp-ban"></div><div class="fp-card"><div class="fp-pill" style="margin:0;border:2px solid #e8edf8;height:74px;width:74px"></div>Wallet</div><div class="fp-card">৳ ' + amt + '</div>'
+          + '<div class="fp-col" style="background:' + m[1] + '"><h3>ট্রানজেকশন আইডি দিন</h3><input placeholder="ট্রানজেকশন আইডি দিন"><ul>'
+          + '<li>' + m[2] + ' ডায়াল করে আপনার ' + m[0] + ' মোবাইল মেনুতে যান অথবা ' + m[0] + ' অ্যাপ খুলুন।</li><li>Send Money -এ ক্লিক করুন।</li>'
+          + '<li>এই নম্বরে টাকা পাঠান।<b>' + num + '</b><button class="fp-copy">⧉ কপি</button></li><li>টাকার পরিমাণঃ<b>' + amt + '</b></li>'
+          + '<li>নিশ্চিত করে এখন আপনার ' + m[0] + ' PIN লিখুন।</li><li>টাকা পাঠান এবং ট্রানজ্যাকশন আইডি কপি করুন।</li><li>ট্রানজ্যাকশন আইডি লিখে ভেরিফাই চাপুন।</li></ul></div><button class="fp-ver">ভেরিফাই</button>');
+        $('.fp-back', wrap).onclick = choose;
+        pic($('.fp-ban', wrap), src(m[3]), m[0]);
+        pic($('.fp-card .fp-pill', wrap), logoUrl, '');
+        $('.fp-copy', wrap).onclick = function () { navigator.clipboard.writeText(num).then(function () { alertBox('নম্বর কপি হয়েছে।', true); }); };
+        var v = $('.fp-ver', wrap);
         v.onclick = function () {
-          var trx = inp.value.trim();
+          var trx = $('input', wrap).value.trim();
           if (!trx) { alertBox('ট্রানজেকশন আইডি দিন।'); return; }
           v.disabled = true;
           sb.rpc('add_money', { p_trx: trx }).then(function (res) {
@@ -49,10 +79,10 @@
             else alertBox('ট্রানজেকশন আইডি পাওয়া যায়নি। কয়েক মিনিট পর আবার চেষ্টা করুন।');
           });
         };
-        box.appendChild(v);
       });
     }
     choose();
   }
+  var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   window.onAddMoney = function (d) { open(d.amount); };
 })();
