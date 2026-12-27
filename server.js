@@ -87,7 +87,7 @@ const TEXTS = [
   { id: 'playUrl', label: 'Google Play link', def: '', max: 300, url: true }
 ];
 
-function emptyCfg() { return { logo: null, ffBanner: null, banners: null, quick: null, images: null, prod: null, texts: null }; }
+function emptyCfg() { return { logo: null, ffBanner: null, banners: null, quick: null, images: null, prod: null, texts: null, homeCards: null }; }
 let config = emptyCfg();
 function imgGet(c, k) { return (k === 'logo' || k === 'ffBanner') ? c[k] : ((c.images && c.images[k]) || null); }
 function imgSet(next, k, v) {
@@ -98,6 +98,7 @@ function imgSet(next, k, v) {
 }
 function uploadedFiles(c) {
   const out = [c.logo, c.ffBanner].concat(Array.isArray(c.banners) ? c.banners : []);
+  if (Array.isArray(c.homeCards)) c.homeCards.forEach(function (x) { if (x && x.image) out.push(x.image); });
   if (c.images && typeof c.images === 'object') Object.keys(c.images).forEach(function (k) { out.push(c.images[k]); });
   return out.filter(isUploaded);
 }
@@ -149,6 +150,19 @@ function cleanUrl(u) {
   return u;
 }
 
+function sanitizeHomeCards(list) {
+  if (!Array.isArray(list)) throw new Error('কার্ডের তালিকা ঠিক নেই');
+  if (list.length > 30) throw new Error('সর্বোচ্চ ৩০টি নতুন কার্ড রাখা যাবে');
+  return list.map(function (x) {
+    const title = String((x && x.title) || '').trim().slice(0, 60);
+    const category = x && x.category === 'offer' ? 'offer' : 'topup';
+    const image = String((x && x.image) || '');
+    const id = String((x && x.id) || '');
+    if (!title || !SAFE_FILE.test(image) || !/^[a-f0-9]{12,32}$/i.test(id)) throw new Error('কার্ডের তথ্য ঠিক নেই');
+    return { id: id, title: title, category: category, url: cleanUrl(x && x.url), image: image };
+  });
+}
+
 function sanitizeQuick(list) {
   if (!Array.isArray(list) || list.length !== 3) throw new Error('বাটনের তথ্য ঠিক নেই');
   return list.map(function (q, i) {
@@ -198,6 +212,10 @@ function loadLocal() {
       config.banners = b.length ? b : null;
     }
     if (j.quick) config.quick = sanitizeQuick(j.quick);
+    if (Array.isArray(j.homeCards)) {
+      const hc = sanitizeHomeCards(j.homeCards).filter(function (x) { return fs.existsSync(path.join(UPLOAD_DIR, x.image)); });
+      config.homeCards = hc.length ? hc : null;
+    }
   } catch (e) {}
   cfgVersion++;
   renderCache = null;
@@ -487,6 +505,20 @@ function applySiteConfig(html) {
     }
   }
   html = applyProducts(html);
+  if (Array.isArray(config.homeCards) && config.homeCards.length) {
+    const cardHtml = function (x) {
+      const href = x.url || '#';
+      const external = /^https?:\/\//i.test(href);
+      return '<a class=\"card\" href=\"' + esc(href) + '\"' + (external ? ' target=\"_blank\" rel=\"noopener noreferrer\"' : '') + '><div class=\"thumb ph\"><img src=\"/uploads/' + esc(x.image) + '\" alt=\"' + esc(x.title) + '\" loading=\"lazy\" decoding=\"async\"></div><p>' + esc(x.title) + '</p></a>';
+    };
+    const tops = config.homeCards.filter(function (x) { return x.category === 'topup'; });
+    const offers = config.homeCards.filter(function (x) { return x.category === 'offer'; });
+    if (tops.length) { const cardAt = html.indexOf('indonesia-server'); const linkEnd = html.indexOf('</a>', cardAt); const gridEnd = html.indexOf('</div>', linkEnd); if (cardAt >= 0 && linkEnd >= 0 && gridEnd >= 0) html = html.slice(0, gridEnd) + tops.map(cardHtml).join('') + html.slice(gridEnd); }
+    if (offers.length) {
+      const section = '<div class=\"sec\"><h2><em>OFFERS</em></h2></div><div class=\"grid\">' + offers.map(cardHtml).join('') + '</div>';
+      html = html.replace('<div class=\"sec\"><h2><em>UID CHECKER</em></h2></div>', section + '<div class=\"sec\"><h2><em>UID CHECKER</em></h2></div>');
+    }
+  }
   html = applyTexts(html, inj);
   if (inj.length) html = html.replace('window.ACCOUNT_CONFIG = window.ACCOUNT_CONFIG || {};', function (m) { return m + '\n' + inj.join('\n'); });
   return html;
@@ -628,6 +660,7 @@ function currentView() {
     banners: bannerList().map(function (e) { return { id: e, src: bannerSrc(e), isDefault: !isUploaded(e) }; }),
     bannersCustom: !!config.banners,
     quick: config.quick || DEFAULT_QUICK,
+    homeCards: (config.homeCards || []).map(function (x) { return { id:x.id, title:x.title, category:x.category, url:x.url, src:'/uploads/'+x.image }; }),
     quickCustom: !!config.quick,
     maxBanners: MAX_BANNERS,
     storage: { mode: storage.mode, ok: storage.ok, error: storage.error, repo: storage.repo, branch: storage.branch },
@@ -708,6 +741,44 @@ async function handleApi(req, res, pathname) {
       });
       await commit(Object.assign({}, config, { texts: Object.keys(T).length ? T : null }), 'Update texts', [], []);
       return sendJson(res, 200, currentView());
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/home-card') {
+      const body = await readJson(req, Math.ceil(MAX_UPLOAD_BYTES * 1.4) + 8192);
+      const list = (config.homeCards || []).slice();
+      const act = String(body.action || '');
+      const idx = list.findIndex(function (x) { return x.id === String(body.id || ''); });
+      const title = String(body.title || '').trim().slice(0, 60);
+      const category = body.category === 'offer' ? 'offer' : 'topup';
+      const url = cleanUrl(body.url || '');
+      const add = [], del = [];
+      let image = idx >= 0 ? list[idx].image : '';
+      if (!title && act !== 'delete') throw new Error('কার্ডের নাম লিখুন');
+      if (act === 'add' || (act === 'update' && body.dataUrl)) {
+        const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.dataUrl || ''));
+        if (!m) throw new Error('একটি PNG, JPG বা WEBP ছবি নির্বাচন করুন');
+        const buf = Buffer.from(m[2], 'base64');
+        if (buf.length > MAX_UPLOAD_BYTES) throw new Error('ছবি ৩MB এর বেশি বড়');
+        const ext = detectImage(buf); if (!ext) throw new Error('ছবিটা ঠিক নেই');
+        image = 'home-card-' + Date.now() + '-' + Math.floor(Math.random()*10000) + '.' + ext;
+        add.push({name:image,buf:buf});
+      }
+      if (act === 'add') {
+        if (list.length >= 30) throw new Error('সর্বোচ্চ ৩০টি নতুন কার্ড রাখা যাবে');
+        if (!image) throw new Error('কার্ডের ছবি নির্বাচন করুন');
+        list.push({id:crypto.randomBytes(8).toString('hex'),title:title,category:category,url:url,image:image});
+      } else if (act === 'update') {
+        if (idx < 0) throw new Error('কার্ডটি পাওয়া যায়নি');
+        if (!image) throw new Error('কার্ডের ছবি নির্বাচন করুন');
+        if (image !== list[idx].image) del.push(list[idx].image);
+        list[idx] = {id:list[idx].id,title:title,category:category,url:url,image:image};
+      } else if (act === 'delete') {
+        if (idx < 0) throw new Error('কার্ডটি পাওয়া যায়নি');
+        del.push(list[idx].image); list.splice(idx,1);
+      } else { throw new Error('ভুল কাজ'); }
+      const next = Object.assign({},config,{homeCards:list.length?list:null});
+      await commit(next,'Manage home cards',add,del);
+      return sendJson(res,200,currentView());
     }
 
     if (req.method === 'POST' && pathname === '/api/admin/upload') {

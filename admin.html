@@ -99,7 +99,7 @@ main.sm{max-width:520px;padding:0}
 .s-i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .s-f{width:1em;height:1em;fill:currentColor;stroke:none}
 .ed{position:relative}
-.s-logo{display:inline-flex;align-items:center;height:44px;max-width:145px}
+.s-logo{display:inline-flex;align-items:center;height:58px;max-width:190px}
 .s-logo img{height:100%;width:auto;max-width:100%;object-fit:contain;display:block}
 .hero-ed{margin-top:18px}
 .s-hero{position:relative;border-radius:26px;overflow:hidden;border:1.5px solid #1e293b;box-shadow:0 4px 0 #1e293b,0 16px 36px -12px rgba(17,24,39,.28);background:#050d24;aspect-ratio:2/1;min-height:160px}
@@ -369,7 +369,8 @@ async function enter(){
 
 var SECTIONS=[
   {id:'site',title:'Site Editor',icon:'edit',render:renderSite},
-  {id:'paymentImages',title:'Payment Images',icon:'img',render:renderPaymentImages}
+  {id:'paymentImages',title:'Payment Images',icon:'img',render:renderPaymentImages},
+  {id:'homeCards',title:'Home Cards & Offers',icon:'plus',render:renderHomeCards}
 ];
 
 function openMenu(){
@@ -539,7 +540,7 @@ function drawSite(){
      '<div class="s-quick">'+q.map(function(x,i){
         return '<div class="ed"><span class="s-q"><span class="s-ic">'+svgi(QICON[i],1)+'</span><b>'+esc(x.label)+'</b></span>'+pen('Edit '+QNAME[i],'q'+i)+'</div>';
      }).join('')+'</div>'+
-     sec('sec1')+'<div class="s-grid">'+top.map(pc).join('')+'</div>'+
+     sec('sec1')+'<div class="s-grid">'+top.map(pc).join('')+(c.homeCards||[]).filter(function(x){return x.category==='topup'}).map(function(x){return '<div class="s-card"><div class="im"><img src="'+esc(x.src)+'" alt=""></div><div class="cl">'+esc(x.title)+'</div></div>'}).join('')+'</div>'+((c.homeCards||[]).some(function(x){return x.category==='offer'})?'<div class="s-sec"><i></i><h3>OFFERS</h3></div><div class="s-grid">'+c.homeCards.filter(function(x){return x.category==='offer'}).map(function(x){return '<div class="s-card"><div class="im"><img src="'+esc(x.src)+'" alt=""></div><div class="cl">'+esc(x.title)+'</div></div>'}).join('')+'</div>':'')+
      sec('sec2')+'<div class="s-grid">'+uc.map(pc).join('')+'</div>'+
      '<div class="s-sec"><i></i><h3>POPUP</h3></div>'+
      '<div class="ed"><div class="s-pop"><img src="'+esc(I.pop.src||I.pop.def)+'" alt=""><p>'+esc(tv('pop')).replace(/\n/g,'<br>')+'</p><span class="pcl">CLOSE</span></div>'+pen('Edit popup','pop',true)+'</div>'+
@@ -593,6 +594,41 @@ function editLogo(){
       after:function(){drawSite()}
     }));
   });
+}
+
+function renderHomeCards(root){
+  root.innerHTML='<h2 class="sec-title">Home Cards & Offers</h2><p class="d" style="color:var(--mu);font-size:13px;line-height:1.6;margin:0 2px 16px">Add new cards to FREE FIRE TOPUP or create cards under the OFFERS section. Each card has an image, title and optional link.</p>';
+  var add=document.createElement('div');add.className='card';
+  add.innerHTML='<h2>Add new card</h2><label class="lb">Card title</label><input class="inp" id="hcTitle" maxlength="60" placeholder="Example: Eid Special Offer"><label class="lb">Show in section</label><select class="inp" id="hcCat"><option value="topup">FREE FIRE TOPUP</option><option value="offer">OFFERS</option></select><label class="lb">Card link (optional)</label><input class="inp" id="hcUrl" inputmode="url" autocapitalize="off" placeholder="https://example.com/offer"><label class="lb">Card image</label><label class="drop"><input type="file" id="hcFile" accept="image/png,image/jpeg,image/webp" hidden>Choose card image<small>PNG / JPG / WEBP, max 3MB</small></label><div class="btns" style="margin-top:12px"><button type="button" class="btn" id="hcAdd">'+icon('plus','width:16px;height:16px')+'Add card</button></div>';
+  root.appendChild(add);
+  var list=document.createElement('div');list.className='card';list.innerHTML='<h2>Existing cards</h2><p class="d">Edit card details, replace the image, or delete a card.</p><div id="hcList"></div>';root.appendChild(list);
+  function draw(){
+    var el=$('#hcList',list),items=state.cfg.homeCards||[];el.innerHTML='';
+    if(!items.length){el.innerHTML='<div class="soon">No extra cards yet. Add your first card above.</div>';return;}
+    items.forEach(function(x){
+      var r=document.createElement('div');r.className='bn-row';
+      r.innerHTML='<img src="'+esc(x.src)+'" alt=""><div class="m">'+esc(x.title)+'<small>'+(x.category==='offer'?'OFFERS':'FREE FIRE TOPUP')+'</small></div><div class="bn-act"><button type="button" class="ib" data-a="edit" aria-label="Edit">'+icon('edit','width:16px;height:16px')+'</button><button type="button" class="ib del" data-a="del" aria-label="Delete">'+icon('trash','width:16px;height:16px')+'</button></div>';
+      $('[data-a=edit]',r).onclick=function(){edit(x);};
+      $('[data-a=del]',r).onclick=async function(){if(!confirm('Delete “'+x.title+'”?'))return;r.classList.add('busy');try{state.cfg=await api('/api/admin/home-card',{action:'delete',id:x.id});drawSite();draw();toast('Card deleted','ok')}catch(e){toast(e.message,'bad');r.classList.remove('busy')}};
+      el.appendChild(r);
+    });
+  }
+  async function readFile(inp){var f=inp.files[0];if(!f)return null;return prepImage(f,1000,false,true)}
+  $('#hcAdd',add).onclick=async function(){
+    var btn=this,title=$('#hcTitle',add).value.trim(),file=$('#hcFile',add),old=btn.innerHTML;
+    if(!title){toast('Card title is required','bad');return;}if(!file.files[0]){toast('Choose a card image','bad');return;}
+    btn.disabled=true;btn.innerHTML='<span class="spin"></span>';
+    try{var dataUrl=await readFile(file);state.cfg=await api('/api/admin/home-card',{action:'add',title:title,category:$('#hcCat',add).value,url:$('#hcUrl',add).value.trim(),dataUrl:dataUrl});$('#hcTitle',add).value='';$('#hcUrl',add).value='';file.value='';drawSite();draw();toast('Card added to website','ok')}
+    catch(e){toast(e.message,'bad')}btn.disabled=false;btn.innerHTML=old;
+  };
+  function edit(x){
+    openSheet('Edit card',function(b){
+      b.innerHTML='<label class="lb">Card title</label><input class="inp" id="heTitle" maxlength="60"><label class="lb">Show in section</label><select class="inp" id="heCat"><option value="topup">FREE FIRE TOPUP</option><option value="offer">OFFERS</option></select><label class="lb">Card link (optional)</label><input class="inp" id="heUrl" inputmode="url" autocapitalize="off"><label class="lb">Replace image (optional)</label><label class="drop"><input type="file" id="heFile" accept="image/png,image/jpeg,image/webp" hidden>Choose a new image<small>Leave empty to keep the current image</small></label><div class="btns" style="margin-top:14px"><button type="button" class="btn" id="heSave">'+icon('save','width:16px;height:16px')+'Save changes</button></div>';
+      $('#heTitle',b).value=x.title;$('#heCat',b).value=x.category;$('#heUrl',b).value=x.url||'';
+      $('#heSave',b).onclick=async function(){var btn=this,old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin"></span>';try{var f=$('#heFile',b),dataUrl=f.files[0]?await readFile(f):null;state.cfg=await api('/api/admin/home-card',{action:'update',id:x.id,title:$('#heTitle',b).value.trim(),category:$('#heCat',b).value,url:$('#heUrl',b).value.trim(),dataUrl:dataUrl});drawSite();draw();closeSheet();toast('Card updated','ok')}catch(e){toast(e.message,'bad');btn.disabled=false;btn.innerHTML=old}};
+    });
+  }
+  draw();
 }
 
 function renderPaymentImages(root){
