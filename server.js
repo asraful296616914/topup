@@ -502,6 +502,9 @@ function cardPages(html) {
     return v.replace('<main class="wrap hcv"', '<main hidden class="wrap hcv"').replace(' hidden>', '>');
   }).join('\n');
   html = html.slice(0, e + 7) + '\n' + pages + html.slice(e + 7);
+  // নতুন কার্ডের পেজেও আগের পেজগুলোর মতো একই নাম চেকার
+  const chk = config.homeCards.map(function (x) { const k = 'hc' + x.id; return "['" + k + "Chk','" + k + "Inp','" + k + "Pname']"; }).join(',');
+  html = html.replace("['ucChk','ucInp','ucPname']", function (m) { return m + ',' + chk; });
   html = html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, function (css) { return css.split('#wmView').join(':is(#wmView,.hcv)'); });
   const end = html.lastIndexOf('</body>');
   return html.slice(0, end) + '<script>(' + cardPagesClient.toString() + ')();</scr' + 'ipt>\n' + html.slice(end);
@@ -515,7 +518,7 @@ function cardPagesClient() {
   views.forEach(function (v) {
     function $(n) { return document.getElementById('hc' + v.getAttribute('data-card') + n); }
     var sel = { name: '', price: 0, pay: 'Wallet Pay' }, logged = !!window.FFX_LOGGED;
-    var inp = $('Inp'), pn = $('Pname'), buy = $('Buy');
+    var inp = $('Inp'), buy = $('Buy');
     function upd() {
       $('Need').textContent = sel.price;
       $('LoginWarn').style.display = logged ? 'none' : 'flex';
@@ -534,12 +537,7 @@ function cardPagesClient() {
     v.querySelectorAll('.po').forEach(function (b) {
       b.onclick = function () { v.querySelectorAll('.po').forEach(function (x) { x.classList.toggle('on', x === b); }); sel.pay = b.dataset.pay; };
     });
-    inp.addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); pn.className = 'pname'; });
-    $('Chk').onclick = function () {
-      var id = inp.value.trim();
-      pn.className = id.length < 6 ? 'pname err' : 'pname ok';
-      pn.textContent = id.length < 6 ? 'সঠিক প্লেয়ার আইডি দিন' : 'আইডি: ' + id;
-    };
+    inp.addEventListener('input', function () { this.value = this.value.replace(/\\D/g, ''); });
     buy.addEventListener('click', function (e) {
       if (!logged) return;
       e.preventDefault();
@@ -560,6 +558,35 @@ function cardPagesClient() {
   }
   window.addEventListener('hashchange', show);
   show();
+}
+
+// ব্রাউজারে চলে: আসল ওয়ালেট ব্যালেন্স দেখানো, কম থাকলে Wallet Pay আটকানো
+function walletClient() {
+  var balance = 0, tt;
+  function paint() { document.querySelectorAll('.bal em').forEach(function (x) { x.textContent = balance.toFixed(2); }); }
+  var orig = window.setProfile;
+  window.setProfile = function (p) {
+    if (orig) orig(p);
+    balance = Number(p && p.balance) || 0;
+    paint();
+  };
+  document.addEventListener('click', function (e) {
+    paint();
+    var buy = e.target.closest && e.target.closest('a[id$="Buy"], button[id$="Buy"]');
+    if (!buy || !window.FFX_LOGGED) return;
+    var view = buy.closest('main');
+    var pk = view && view.querySelector('.pk.on'), po = view && view.querySelector('.po.on');
+    if (!pk || !po || po.getAttribute('data-pay') !== 'Wallet Pay' || balance >= Number(pk.getAttribute('data-price'))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var t = document.getElementById('toast');
+    t.textContent = 'আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই। আগে Add Money করুন।';
+    t.classList.add('show');
+    clearTimeout(tt);
+    tt = setTimeout(function () { t.classList.remove('show'); }, 2800);
+  }, true);
+  // প্যাকেজ সিলেক্ট করলে পেজের নিজের কোড 0 বসায়, তাই পরে আবার আঁকা হয়
+  ['click', 'pointerup'].forEach(function (n) { document.addEventListener(n, function () { setTimeout(paint, 0); }); });
 }
 
 function applySiteConfig(html) {
@@ -608,6 +635,8 @@ function applySiteConfig(html) {
   }
   html = applyTexts(html, inj);
   if (inj.length) html = html.replace('window.ACCOUNT_CONFIG = window.ACCOUNT_CONFIG || {};', function (m) { return m + '\n' + inj.join('\n'); });
+  const bodyEnd = html.lastIndexOf('</body>');
+  html = html.slice(0, bodyEnd) + '<script>(' + walletClient.toString() + ')();</scr' + 'ipt>\n' + html.slice(bodyEnd);
   return html;
 }
 
