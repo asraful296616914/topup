@@ -9,24 +9,5 @@
   },
   "prod": null,
   "texts": null,
-  "homeCards": [
-    {
-      "id": "a781c34e877a7994",
-      "title": "Offers",
-      "category": "offer",
-      "url": "",
-      "image": "home-card-1798444220170-973.jpg",
-      "page": {
-        "title": "Offers",
-        "pill": "২ সেকেন্ডে টপআপ",
-        "packages": [
-          {
-            "label": "87+10",
-            "name": "Asraful offres",
-            "price": 50
-          }
-        ]
-      }
-    }
-  ]
+  "homeCards": null
 }
