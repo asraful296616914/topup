@@ -8,6 +8,8 @@
     "payNagad": "img-nagad-1798443815220.png"
   },
   "prod": null,
-  "texts": null,
+  "texts": {
+    "siteName": "2026"
+  },
   "homeCards": null
 }
