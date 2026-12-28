@@ -583,10 +583,8 @@ function walletClient() {
       if (!id || id.value.trim().length < 6) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      var amount = document.getElementById('amInp');
-      amount.value = Math.ceil(Number(pk.getAttribute('data-price')));
-      amount.dispatchEvent(new Event('input'));
-      location.hash = 'add-money';
+      // প্যাকেজের দাম সহ সরাসরি বিকাশ/নগদ পেমেন্ট পেজ
+      if (typeof window.onAddMoney === 'function') window.onAddMoney({ amount: Number(pk.getAttribute('data-price')) });
       return;
     }
     if (po.getAttribute('data-pay') !== 'Wallet Pay' || balance >= Number(pk.getAttribute('data-price'))) return;

@@ -47,7 +47,7 @@
       pic($('.fp-pill', wrap), logoUrl, '');
       Object.keys(M).forEach(function (k) {
         var b = document.createElement('button'); b.className = 'fp-box'; pic(b, src(M[k][3]), M[k][0]);
-        b.onclick = function () { picked = k; [].forEach.call(wrap.querySelectorAll('.fp-box'), function (x) { x.classList.toggle('on', x === b); }); };
+        b.onclick = function () { picked = k; [].forEach.call(wrap.querySelectorAll('.fp-box'), function (x) { x.classList.toggle('on', x === b); }); pay(k); };
         $('.fp-grid', wrap).appendChild(b);
       });
       var p = $('.fp-pay', wrap); p.textContent = 'পে করুন ' + Number(amount).toFixed(2);
