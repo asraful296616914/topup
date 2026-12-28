@@ -15,7 +15,16 @@
       "title": "Offers",
       "category": "offer",
       "url": "",
-      "image": "home-card-1798444220170-973.jpg"
+      "image": "home-card-1798444220170-973.jpg",
+      "page": {
+        "packages": [
+          {
+            "label": "100+30",
+            "name": "AMt",
+            "price": 25
+          }
+        ]
+      }
     }
   ]
 }
