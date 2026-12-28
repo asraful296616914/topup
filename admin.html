@@ -516,7 +516,7 @@ var QDEF=['Telegram','Join Group','YouTube'],QICON=['tg','grp','yt'],QNAME=['Tel
 function svgi(id,fill){return '<svg class="'+(fill?'s-f':'s-i')+'"><use href="#'+id+'"/></svg>'}
 function pen(label,id,inset){return '<button type="button" class="pen'+(inset?' in':'')+'" data-edit="'+id+'" aria-label="'+esc(label)+'">'+icon('pen')+'</button>'}
 function tv(id){var t=state.cfg.texts.filter(function(x){return x.id===id})[0];return t?t.value:''}
-function prodOf(key){return state.cfg.products.filter(function(x){return x.key===key})[0]}
+function prodOf(key){return state.cfg.products.concat(state.cfg.homeCards||[]).filter(function(x){return x.key===key})[0]}
 
 function renderSite(root){
   var box=document.createElement('div');box.className='site';root.appendChild(box);
@@ -563,13 +563,13 @@ function drawSite(){
   siteRoot.querySelectorAll('[data-edit]').forEach(function(b){
     b.onclick=function(){
       var k=b.dataset.edit;
-      if(k.indexOf('h:')===0)editCard(k.slice(2));else if(k.indexOf('add:')===0)editCard(null,k.slice(4));
+      if(k.indexOf('h:')===0)editProduct('card:'+k.slice(2));else if(k.indexOf('add:')===0)editCard(null,k.slice(4));
       else if(k==='logo')editLogo();else if(k==='banners')editBanners();else if(k==='pop')editPop();
       else if(k.indexOf('p:')===0)editProduct(k.slice(2));else if(k.indexOf('t:')===0)editText(k.slice(2));
       else editQuick(parseInt(k.slice(1),10));
     };
   });
-  siteRoot.querySelectorAll('[data-hc]').forEach(function(cd){cd.onclick=function(){editCard(cd.dataset.hc)}});
+  siteRoot.querySelectorAll('[data-hc]').forEach(function(cd){cd.onclick=function(){editProduct('card:'+cd.dataset.hc)}});
   siteRoot.querySelectorAll('[data-prod]').forEach(function(cd){cd.onclick=function(){editProduct(cd.dataset.prod)}});
   siteRoot.querySelectorAll('.s-dots i').forEach(function(d){
     d.onclick=function(){
@@ -617,7 +617,8 @@ function editCard(id,cat,done){
     file.onchange=function(){if(file.files[0]){prev.src=URL.createObjectURL(file.files[0]);prev.style.display=''}};
     async function send(body,msg){
       b.classList.add('busy');
-      try{state.cfg=await api('/api/admin/home-card',body);drawSite();if(done)done();closeSheet();toast(msg,'ok')}
+      try{state.cfg=await api('/api/admin/home-card',body);drawSite();if(done)done();closeSheet();toast(msg,'ok');
+        if(body.action==='add'){var L=state.cfg.homeCards;editProduct(L[L.length-1].key)}}
       catch(e){toast(e.message,'bad');b.classList.remove('busy')}
     }
     $('#heSave',d).onclick=async function(){
@@ -644,7 +645,7 @@ function renderHomeCards(root){
     items.forEach(function(x){
       var r=document.createElement('div');r.className='bn-row';
       r.innerHTML='<img src="'+esc(x.src)+'" alt=""><div class="m">'+esc(x.title)+'<small>'+esc(tv(x.category==='offer'?'secOffer':'sec1'))+'</small></div><div class="bn-act"><button type="button" class="ib" data-a="edit" aria-label="Edit">'+icon('edit','width:16px;height:16px')+'</button><button type="button" class="ib del" data-a="del" aria-label="Delete">'+icon('trash','width:16px;height:16px')+'</button></div>';
-      $('[data-a=edit]',r).onclick=function(){editCard(x.id,null,draw);};
+      $('[data-a=edit]',r).onclick=function(){editProduct(x.key);};
       $('[data-a=del]',r).onclick=async function(){if(!confirm('Delete “'+x.title+'”?'))return;r.classList.add('busy');try{state.cfg=await api('/api/admin/home-card',{action:'delete',id:x.id});drawSite();draw();toast('Card deleted','ok')}catch(e){toast(e.message,'bad');r.classList.remove('busy')}};
       el.appendChild(r);
     });
@@ -803,7 +804,14 @@ function drawProduct(b,key){
   var p=prodOf(key),ic=function(n){return icon(n,'width:16px;height:16px')};
   var n=1;
   b.classList.remove('busy');b.innerHTML='';
-  function refresh(){drawSite();drawProduct(b,key)}
+  function refresh(){if(state.tab==='homeCards')show('homeCards');drawSite();drawProduct(b,key)}
+  async function card(body,msg){
+    b.classList.add('busy');
+    try{
+      state.cfg=await api('/api/admin/home-card',Object.assign({id:p.id,title:p.name,category:p.category,url:p.url},body));toast(msg,'ok');
+      if(body.action==='delete'){closeSheet();if(state.tab==='homeCards')show('homeCards');drawSite()}else refresh();
+    }catch(e){toast(e.message,'bad');b.classList.remove('busy')}
+  }
   async function patch(body){
     b.classList.add('busy');
     try{state.cfg=await api('/api/admin/product',{key:key,patch:body});toast('Saved, the website is updated','ok');refresh()}
@@ -811,7 +819,17 @@ function drawProduct(b,key){
   }
 
   /* 1. Picture */
-  b.appendChild(imageCard({key:p.img,num:n++,title:'Picture',round:false,maxDim:800,square:true,
+  if(p.isCard){
+    var cp=sc(n++,'img','Picture','Shown on the home card and at the top of its page');
+    $('.sc-b',cp).innerHTML='<img class="hc-prev" alt="" src="'+esc(p.src)+'"><label class="drop"><input type="file" accept="image/png,image/jpeg,image/webp" hidden>Choose a new image<small>PNG / JPG / WEBP, max 3MB</small></label>';
+    b.appendChild(cp);
+    $('input',cp).onchange=async function(){var f=this.files[0];if(!f)return;try{card({action:'update',dataUrl:await prepImage(f,800,true)},'Picture saved')}catch(e){toast(e.message,'bad')}};
+    var cs=sc(n++,'plus','Show in section','Section and optional link');
+    $('.sc-b',cs).innerHTML='<label class="lb">Show in section</label><select class="inp" id="pCat"><option value="topup">'+esc(tv('sec1'))+'</option><option value="offer">'+esc(tv('secOffer'))+'</option></select><label class="lb">External link <span class="opt">(leave empty to open the card page)</span></label><input class="inp" id="pUrl" inputmode="url" autocapitalize="off"><div class="btns"><button type="button" class="btn sm" id="pSec">'+ic('save')+'Save</button></div>';
+    b.appendChild(cs);
+    $('#pCat',cs).value=p.category;$('#pUrl',cs).value=p.url||'';
+    $('#pSec',cs).onclick=function(){card({action:'update',category:$('#pCat',cs).value,url:$('#pUrl',cs).value.trim()},'Saved')};
+  }else b.appendChild(imageCard({key:p.img,num:n++,title:'Picture',round:false,maxDim:800,square:true,
     desc:'Shown on the home card and at the top of this page. It is cropped to a square (1:1) automatically.',
     hint:'A square image works best',after:refresh}));
 
@@ -901,6 +919,13 @@ function drawProduct(b,key){
       if(rs)rs.onclick=function(){if(confirm('Restore the default rules?'))patch({rules:null})};
     };
     drawRl();
+  }
+
+  if(p.isCard){
+    var dz=sc(null,'trash','Delete this card','Removes the card and its page','danger');
+    $('.sc-b',dz).innerHTML='<button type="button" class="btn danger block">'+ic('trash')+'Delete card</button>';
+    $('button',dz).onclick=function(){if(confirm('Delete “'+p.name+'”?'))card({action:'delete'},'Card deleted')};
+    b.appendChild(dz);
   }
 
   /* Reset everything */
