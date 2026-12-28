@@ -9,13 +9,5 @@
   },
   "prod": null,
   "texts": null,
-  "homeCards": [
-    {
-      "id": "df885c1b8d425334",
-      "title": "Offers",
-      "category": "offer",
-      "url": "",
-      "image": "home-card-1798448697096-7519.jpg"
-    }
-  ]
+  "homeCards": null
 }
