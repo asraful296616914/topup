@@ -80,6 +80,7 @@ const TEXTS = [
   { id: 'siteName', label: 'Website name', def: 'Nickname', max: 40 },
   { id: 'sec1', label: 'Home section title (top)', def: 'FREE FIRE TOPUP', max: 60, wrap: ['<em>', '</em>'] },
   { id: 'sec2', label: 'Home section title (UID Checker)', def: 'UID CHECKER', max: 60, wrap: ['<em>', '</em>'] },
+  { id: 'secOffer', label: 'Home section title (Offers)', def: 'OFFERS', max: 60, wrap: ['<em>', '</em>'] },
   { id: 'pop', label: 'Popup message', def: 'সবথেকে কম দামে টপ করার জন্য সেরা ওয়েবসাইট\n১০০% বিশ্বস্ত ও দ্রুত ডেলিভারিতে\nঅর্ডার করুন নিশ্চিন্তে 🥰', max: 400, multi: true },
   { id: 'hours', label: 'Support hours', def: 'সকাল ৮টা থেকে রাত ১২টা', max: 60 },
   { id: 'warn', label: 'Footer warning', def: '১৮ বছরের নিচে অভিভাবকের অনুমতি ছাড়া অর্ডার করা সম্পূর্ণ নিষিদ্ধ।', max: 300, multi: true },
@@ -159,7 +160,11 @@ function sanitizeHomeCards(list) {
     const image = String((x && x.image) || '');
     const id = String((x && x.id) || '');
     if (!title || !SAFE_FILE.test(image) || !/^[a-f0-9]{12,32}$/i.test(id)) throw new Error('কার্ডের তথ্য ঠিক নেই');
-    return { id: id, title: title, category: category, url: cleanUrl(x && x.url), image: image };
+    const o = { id: id, title: title, category: category, url: cleanUrl(x && x.url), image: image };
+    const page = sanitizeProd(x && x.page);
+    delete page.name;
+    if (Object.keys(page).length) o.page = page;
+    return o;
   });
 }
 
@@ -477,6 +482,124 @@ function applyTexts(html, inj) {
   return html;
 }
 
+const DEFAULT_PILL = '২ সেকেন্ডে টপআপ';
+
+// প্রতিটা নতুন কার্ডের নিজস্ব প্রোডাক্ট পেজ (Weekly/Monthly পেজের ডিজাইন থেকে)
+function cardPages(html) {
+  const s = html.indexOf('<main class="wrap" id="wmView"');
+  const e = s < 0 ? -1 : html.indexOf('</main>', s);
+  if (s < 0 || e < 0) return html;
+  const tpl = html.slice(s, e + 7);
+  const pages = config.homeCards.map(function (x) {
+    const g = x.page || {}, k = 'hc' + x.id;
+    let v = tpl.replace('<main class="wrap" id="wmView"', function () { return '<main class="wrap hcv" id="wmView" data-card="' + x.id + '"'; })
+      .replace(/\b(id|for)="wm/g, '$1="' + k)
+      .replace(/(<div class="pv-img">[\s\S]*?<img )src="[^"]*" alt="[^"]*"/, function (m, a) { return a + 'src="/uploads/' + esc(x.image) + '" alt="' + esc(x.title) + '"'; })
+      .replace(/(<h1>)[\s\S]*?(<\/h1>)/, function (m, a, b) { return a + esc(g.title || x.title) + b; })
+      .replace(/(<span class="pv-pill">(?:<svg[\s\S]*?<\/svg>)?)[\s\S]*?(<\/span>)/, function (m, a, b) { return a + esc(g.pill || DEFAULT_PILL) + b; })
+      .replace(/(<div class="pk-grid"[^>]*>)[\s\S]*?(<\/div>)/, function (m, a, b) { return a + (g.packages ? packagesHtml(g.packages) : '<p>এখনো কোনো প্যাকেজ যোগ করা হয়নি</p>') + b; });
+    if (g.rules) v = v.replace(/(<ul class="rl">)[\s\S]*?(<\/ul>)/, function (m, a, b) { return a + g.rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + b; });
+    return v.replace('<main class="wrap hcv"', '<main hidden class="wrap hcv"').replace(' hidden>', '>');
+  }).join('\n');
+  html = html.slice(0, e + 7) + '\n' + pages + html.slice(e + 7);
+  // নতুন কার্ডের পেজেও আগের পেজগুলোর মতো একই নাম চেকার
+  const chk = config.homeCards.map(function (x) { const k = 'hc' + x.id; return "['" + k + "Chk','" + k + "Inp','" + k + "Pname']"; }).join(',');
+  html = html.replace("['ucChk','ucInp','ucPname']", function (m) { return m + ',' + chk; });
+  html = html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, function (css) { return css.split('#wmView').join(':is(#wmView,.hcv)'); });
+  const end = html.lastIndexOf('</body>');
+  return html.slice(0, end) + '<script>(' + cardPagesClient.toString() + ')();</scr' + 'ipt>\n' + html.slice(end);
+}
+
+// ব্রাউজারে চলে
+function cardPagesClient() {
+  var views = [].slice.call(document.querySelectorAll('.hcv'));
+  var tt;
+  function toast(m) { var t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove('show'); }, 2400); }
+  views.forEach(function (v) {
+    function $(n) { return document.getElementById('hc' + v.getAttribute('data-card') + n); }
+    var sel = { name: '', price: 0, pay: 'Wallet Pay' }, logged = !!window.FFX_LOGGED;
+    var inp = $('Inp'), buy = $('Buy');
+    function upd() {
+      $('Need').textContent = sel.price;
+      $('LoginWarn').style.display = logged ? 'none' : 'flex';
+      $('BalRow').style.display = logged ? 'flex' : 'none';
+      buy.textContent = logged ? 'Buy Now' : 'Login';
+      buy.href = logged ? '#' : '#login';
+    }
+    $('Back').onclick = function () { if (history.length > 1) history.back(); else location.hash = ''; };
+    $('How').onclick = function (e) { e.preventDefault(); };
+    $('PkGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('.pk');
+      if (!b) return;
+      v.querySelectorAll('.pk').forEach(function (x) { x.classList.toggle('on', x === b); });
+      sel.name = b.dataset.name; sel.price = +b.dataset.price; upd();
+    });
+    v.querySelectorAll('.po').forEach(function (b) {
+      b.onclick = function () { v.querySelectorAll('.po').forEach(function (x) { x.classList.toggle('on', x === b); }); sel.pay = b.dataset.pay; };
+    });
+    inp.addEventListener('input', function () { this.value = this.value.replace(/\\D/g, ''); });
+    buy.addEventListener('click', function (e) {
+      if (!logged) return;
+      e.preventDefault();
+      if (!sel.name) { toast('আগে একটি রিচার্জ প্যাকেজ সিলেক্ট করুন'); return; }
+      if (inp.value.trim().length < 6) { toast('সঠিক প্লেয়ার আইডি দিন'); inp.focus(); return; }
+      toast('অর্ডার সাবমিট হচ্ছে... (' + sel.name + ', ' + sel.price + ' টাকা, ' + sel.pay + ')');
+    });
+    upd();
+  });
+  function show() {
+    var found = false;
+    views.forEach(function (v) { var on = location.hash === '#card-' + v.getAttribute('data-card'); v.hidden = !on; found = found || on; });
+    if (found) {
+      document.getElementById('homeView').hidden = true;
+      document.getElementById('siteFooter').hidden = true;
+      window.scrollTo(0, 0);
+    }
+  }
+  window.addEventListener('hashchange', show);
+  show();
+}
+
+// ব্রাউজারে চলে: আসল ওয়ালেট ব্যালেন্স দেখানো, কম থাকলে Wallet Pay আটকানো
+function walletClient() {
+  var balance = 0, tt;
+  function paint() { document.querySelectorAll('.bal em').forEach(function (x) { x.textContent = balance.toFixed(2); }); }
+  var orig = window.setProfile;
+  window.setProfile = function (p) {
+    if (orig) orig(p);
+    balance = Number(p && p.balance) || 0;
+    paint();
+  };
+  document.addEventListener('click', function (e) {
+    paint();
+    var buy = e.target.closest && e.target.closest('a[id$="Buy"], a#buyBtn');
+    if (!buy || !window.FFX_LOGGED) return;
+    var view = buy.closest('main');
+    var pk = view && view.querySelector('.pk.on'), po = view && view.querySelector('.po.on');
+    if (!pk || !po) return;
+    if (po.getAttribute('data-pay') === 'Instant Pay') {
+      // আইডি ঠিক না থাকলে পেজের নিজের সতর্কবার্তা দেখাবে
+      var id = view.querySelector('input.inp');
+      if (!id || id.value.trim().length < 6) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      // প্যাকেজের দাম সহ সরাসরি বিকাশ/নগদ পেমেন্ট পেজ
+      if (typeof window.onAddMoney === 'function') window.onAddMoney({ amount: Number(pk.getAttribute('data-price')) });
+      return;
+    }
+    if (po.getAttribute('data-pay') !== 'Wallet Pay' || balance >= Number(pk.getAttribute('data-price'))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var t = document.getElementById('toast');
+    t.textContent = 'আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই। আগে Add Money করুন।';
+    t.classList.add('show');
+    clearTimeout(tt);
+    tt = setTimeout(function () { t.classList.remove('show'); }, 2800);
+  }, true);
+  // প্যাকেজ সিলেক্ট করলে পেজের নিজের কোড 0 বসায়, তাই পরে আবার আঁকা হয়
+  ['click', 'pointerup'].forEach(function (n) { document.addEventListener(n, function () { setTimeout(paint, 0); }); });
+}
+
 function applySiteConfig(html) {
   const inj = [];
 
@@ -504,10 +627,12 @@ function applySiteConfig(html) {
       html = html.split("bindLinks('[data-link=\"youtube-channel\"]', validYtCh);").join("bindLinks('[data-link=\"youtube-channel\"]', (window.__LINKS && window.__LINKS.yt) || validYtCh);");
     }
   }
+  const hasCards = Array.isArray(config.homeCards) && config.homeCards.length;
+  if (hasCards) html = cardPages(html);
   html = applyProducts(html);
-  if (Array.isArray(config.homeCards) && config.homeCards.length) {
+  if (hasCards) {
     const cardHtml = function (x) {
-      const href = x.url || '#';
+      const href = x.url || '#card-' + x.id;
       const external = /^https?:\/\//i.test(href);
       return '<a class=\"card\" href=\"' + esc(href) + '\"' + (external ? ' target=\"_blank\" rel=\"noopener noreferrer\"' : '') + '><div class=\"thumb ph\"><img src=\"/uploads/' + esc(x.image) + '\" alt=\"' + esc(x.title) + '\" loading=\"lazy\" decoding=\"async\"></div><p>' + esc(x.title) + '</p></a>';
     };
@@ -516,11 +641,13 @@ function applySiteConfig(html) {
     if (tops.length) { const cardAt = html.indexOf('indonesia-server'); const linkEnd = html.indexOf('</a>', cardAt); const gridEnd = html.indexOf('</div>', linkEnd); if (cardAt >= 0 && linkEnd >= 0 && gridEnd >= 0) html = html.slice(0, gridEnd) + tops.map(cardHtml).join('') + html.slice(gridEnd); }
     if (offers.length) {
       const section = '<div class=\"sec\"><h2><em>OFFERS</em></h2></div><div class=\"grid\">' + offers.map(cardHtml).join('') + '</div>';
-      html = html.replace('<div class=\"sec\"><h2><em>FREE FIRE TOPUP</em></h2></div>', section + '<div class=\"sec\"><h2><em>FREE FIRE TOPUP</em></h2></div>');
+      html = html.replace('<div class=\"sec\"><h2><em>FREE FIRE TOPUP</em></h2></div>', section + '<div class=\"sec\"><h2><em>UID CHECKER</em></h2></div>');
     }
   }
   html = applyTexts(html, inj);
   if (inj.length) html = html.replace('window.ACCOUNT_CONFIG = window.ACCOUNT_CONFIG || {};', function (m) { return m + '\n' + inj.join('\n'); });
+  const bodyEnd = html.lastIndexOf('</body>');
+  html = html.slice(0, bodyEnd) + '<script>(' + walletClient.toString() + ')();</scr' + 'ipt>\n' + html.slice(bodyEnd);
   return html;
 }
 
@@ -660,7 +787,13 @@ function currentView() {
     banners: bannerList().map(function (e) { return { id: e, src: bannerSrc(e), isDefault: !isUploaded(e) }; }),
     bannersCustom: !!config.banners,
     quick: config.quick || DEFAULT_QUICK,
-    homeCards: (config.homeCards || []).map(function (x) { return { id:x.id, title:x.title, category:x.category, url:x.url, src:'/uploads/'+x.image }; }),
+    homeCards: (config.homeCards || []).map(function (x) {
+      const g = x.page || {};
+      return { id: x.id, key: 'card:' + x.id, isCard: true, category: x.category, url: x.url, src: '/uploads/' + x.image,
+        name: x.title, title: g.title || x.title, pill: g.pill || DEFAULT_PILL, packages: g.packages || [],
+        rules: g.rules || (defs.wm ? defs.wm.rules : []), hasGrid: true, hasRules: true,
+        defaults: { name: '', title: '', pill: '' }, custom: {}, anyCustom: false };
+    }),
     quickCustom: !!config.quick,
     maxBanners: MAX_BANNERS,
     storage: { mode: storage.mode, ok: storage.ok, error: storage.error, repo: storage.repo, branch: storage.branch },
@@ -714,6 +847,22 @@ async function handleApi(req, res, pathname) {
 
     if (req.method === 'POST' && pathname === '/api/admin/product') {
       const body = await readJson(req, 128 * 1024);
+      if (String(body.key || '').indexOf('card:') === 0) {
+        const list = (config.homeCards || []).slice();
+        const i = list.findIndex(function (x) { return 'card:' + x.id === body.key; });
+        if (i < 0) return sendJson(res, 400, { error: 'কার্ডটি পাওয়া যায়নি' });
+        const ch = (body.patch && typeof body.patch === 'object') ? body.patch : {};
+        const page = Object.assign({}, list[i].page);
+        ['title', 'pill', 'packages', 'rules'].forEach(function (f) {
+          if (!(f in ch)) return;
+          if (ch[f] === null || ch[f] === '') delete page[f]; else page[f] = ch[f];
+        });
+        const card = Object.assign({}, list[i], { page: sanitizeProd(page) });
+        if (ch.name) card.title = String(ch.name).trim().slice(0, 60);
+        list[i] = card;
+        await commit(Object.assign({}, config, { homeCards: list }), 'Update card page', [], []);
+        return sendJson(res, 200, currentView());
+      }
       const p = PRODUCTS.filter(function (x) { return x.key === body.key; })[0];
       if (!p) return sendJson(res, 400, { error: 'প্রোডাক্ট পাওয়া যায়নি' });
       const patch = (body.patch && typeof body.patch === 'object') ? body.patch : {};
@@ -771,7 +920,7 @@ async function handleApi(req, res, pathname) {
         if (idx < 0) throw new Error('কার্ডটি পাওয়া যায়নি');
         if (!image) throw new Error('কার্ডের ছবি নির্বাচন করুন');
         if (image !== list[idx].image) del.push(list[idx].image);
-        list[idx] = {id:list[idx].id,title:title,category:category,url:url,image:image};
+        list[idx] = Object.assign({}, list[idx], {title:title,category:category,url:url,image:image});
       } else if (act === 'delete') {
         if (idx < 0) throw new Error('কার্ডটি পাওয়া যায়নি');
         del.push(list[idx].image); list.splice(idx,1);
