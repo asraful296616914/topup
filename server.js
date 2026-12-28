@@ -572,11 +572,24 @@ function walletClient() {
   };
   document.addEventListener('click', function (e) {
     paint();
-    var buy = e.target.closest && e.target.closest('a[id$="Buy"], button[id$="Buy"]');
+    var buy = e.target.closest && e.target.closest('a[id$="Buy"], a#buyBtn');
     if (!buy || !window.FFX_LOGGED) return;
     var view = buy.closest('main');
     var pk = view && view.querySelector('.pk.on'), po = view && view.querySelector('.po.on');
-    if (!pk || !po || po.getAttribute('data-pay') !== 'Wallet Pay' || balance >= Number(pk.getAttribute('data-price'))) return;
+    if (!pk || !po) return;
+    if (po.getAttribute('data-pay') === 'Instant Pay') {
+      // আইডি ঠিক না থাকলে পেজের নিজের সতর্কবার্তা দেখাবে
+      var id = view.querySelector('input.inp');
+      if (!id || id.value.trim().length < 6) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var amount = document.getElementById('amInp');
+      amount.value = Math.ceil(Number(pk.getAttribute('data-price')));
+      amount.dispatchEvent(new Event('input'));
+      location.hash = 'add-money';
+      return;
+    }
+    if (po.getAttribute('data-pay') !== 'Wallet Pay' || balance >= Number(pk.getAttribute('data-price'))) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     var t = document.getElementById('toast');
