@@ -371,7 +371,7 @@ async function enter(){
 
 var SECTIONS=[
   {id:'site',title:'Site Editor',icon:'edit',render:renderSite},
-  {id:'paymentImages',title:'Payment Images',icon:'img',render:renderPaymentImages},
+  {id:'paymentImages',title:'Payment Numbers & Images',icon:'img',render:renderPaymentImages},
   {id:'homeCards',title:'Home Cards & Offers',icon:'plus',render:renderHomeCards}
 ];
 
@@ -661,8 +661,23 @@ function renderHomeCards(root){
   draw();
 }
 
+function numberCard(){
+  var card=document.createElement('div');card.className='card';
+  card.innerHTML='<h2><span class="sc-ic">'+icon('edit')+'</span><span class="sc-t">Payment numbers</span></h2><p class="d">Customers send money to these numbers. Leave a box empty to use the old number from the database.</p><label class="lb">bKash number</label><input class="inp" id="numBk" inputmode="tel" maxlength="15" placeholder="01XXXXXXXXX"><label class="lb">Nagad number</label><input class="inp" id="numNg" inputmode="tel" maxlength="15" placeholder="01XXXXXXXXX"><div class="btns"><button type="button" class="btn sm" id="numSave">'+icon('save','width:16px;height:16px')+'Save numbers</button></div>';
+  var val=function(id){var t=state.cfg.texts.filter(function(x){return x.id===id})[0];return t?t.value:''};
+  $('#numBk',card).value=val('payNumBkash');$('#numNg',card).value=val('payNumNagad');
+  $('#numSave',card).onclick=async function(){
+    var btn=this;btn.disabled=true;
+    try{state.cfg=await api('/api/admin/texts',{texts:{payNumBkash:$('#numBk',card).value,payNumNagad:$('#numNg',card).value}});toast('Numbers saved, the website is updated','ok')}
+    catch(e){toast(e.message,'bad')}
+    btn.disabled=false;
+  };
+  return card;
+}
+
 function renderPaymentImages(root){
-  root.innerHTML='<h2 class="sec-title">Payment Images</h2><p class="d" style="color:var(--mu);font-size:13px;line-height:1.6;margin:0 2px 16px">Manage the images shown when customers choose bKash or Nagad in Wallet → Add Money. Changes are saved to the existing payment image settings.</p>';
+  root.innerHTML='<h2 class="sec-title">Payment Numbers & Images</h2><p class="d" style="color:var(--mu);font-size:13px;line-height:1.6;margin:0 2px 16px">Manage the images shown when customers choose bKash or Nagad in Wallet → Add Money. Changes are saved to the existing payment image settings.</p>';
+  root.appendChild(numberCard());
   root.appendChild(imageCard({key:'payBkash',title:'bKash payment box image',round:false,maxDim:512,square:false,desc:'Shown in the bKash Add Money payment section.',hint:'PNG / JPG / WEBP, max 3MB',after:function(){}}));
   root.appendChild(imageCard({key:'payNagad',title:'Nagad payment box image',round:false,maxDim:512,square:false,desc:'Shown in the Nagad Add Money payment section.',hint:'PNG / JPG / WEBP, max 3MB',after:function(){}}));
 }

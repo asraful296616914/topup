@@ -81,6 +81,8 @@ const TEXTS = [
   { id: 'sec1', label: 'Home section title (top)', def: 'FREE FIRE TOPUP', max: 60, wrap: ['<em>', '</em>'] },
   { id: 'sec2', label: 'Home section title (UID Checker)', def: 'UID CHECKER', max: 60, wrap: ['<em>', '</em>'] },
   { id: 'secOffer', label: 'Home section title (Offers)', def: 'OFFERS', max: 60, wrap: ['<em>', '</em>'] },
+  { id: 'payNumBkash', label: 'bKash number', def: '', max: 15, num: true },
+  { id: 'payNumNagad', label: 'Nagad number', def: '', max: 15, num: true },
   { id: 'pop', label: 'Popup message', def: 'সবথেকে কম দামে টপ করার জন্য সেরা ওয়েবসাইট\n১০০% বিশ্বস্ত ও দ্রুত ডেলিভারিতে\nঅর্ডার করুন নিশ্চিন্তে 🥰', max: 400, multi: true },
   { id: 'hours', label: 'Support hours', def: 'সকাল ৮টা থেকে রাত ১২টা', max: 60 },
   { id: 'warn', label: 'Footer warning', def: '১৮ বছরের নিচে অভিভাবকের অনুমতি ছাড়া অর্ডার করা সম্পূর্ণ নিষিদ্ধ।', max: 300, multi: true },
@@ -472,8 +474,9 @@ function applyTexts(html, inj) {
     inj.push('window.__POP = ' + jsStr(T.pop) + ';');
     html = html.replace(/(<p id="popText">)[\s\S]*?(<\/p>)/, function (m, a, b) { return a + esc(T.pop).split(/\r?\n/).join('<br>') + b; });
   }
+  if (T.payNumBkash || T.payNumNagad) inj.push('window.FFX_PAY_NUMS = ' + JSON.stringify({ bkash: T.payNumBkash || '', nagad: T.payNumNagad || '' }) + ';');
   TEXTS.forEach(function (t) {
-    if (!T[t.id] || t.id === 'siteName' || t.id === 'pop' || t.id === 'playUrl') return;
+    if (!T[t.id] || t.num || t.id === 'siteName' || t.id === 'pop' || t.id === 'playUrl') return;
     const w = t.wrap || ['>', '<'];
     html = html.split(w[0] + t.def + w[1]).join(w[0] + esc(T[t.id]) + w[1]);
   });
@@ -886,6 +889,10 @@ async function handleApi(req, res, pathname) {
         if (!t) throw new Error('ভুল ফিল্ড');
         let v = String(body.texts[id] == null ? '' : body.texts[id]).trim().slice(0, t.max);
         if (t.url) v = cleanUrl(v);
+        if (t.num && v) {
+          v = v.replace(/[\s-]/g, '');
+          if (!/^(\+?88)?01\d{9}$/.test(v)) return sendJson(res, 400, { error: '১১ ডিজিটের সঠিক মোবাইল নাম্বার দিন (01XXXXXXXXX)' });
+        }
         if (v) T[id] = v; else delete T[id];
       });
       await commit(Object.assign({}, config, { texts: Object.keys(T).length ? T : null }), 'Update texts', [], []);

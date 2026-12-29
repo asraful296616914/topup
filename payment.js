@@ -56,7 +56,9 @@
     }
     function pay(k) {
       var m = M[k];
-      sb.from('payment_settings').select('bkash,nagad').single().then(function (r) {
+      var own = (window.FFX_PAY_NUMS || {})[k];
+      var get = own ? Promise.resolve({ data: window.FFX_PAY_NUMS }) : sb.from('payment_settings').select('bkash,nagad').single();
+      get.then(function (r) {
         if (r.error) { alertBox('নম্বর আনা যায়নি।'); return; }
         var num = String(r.data[k]).replace(/[^0-9+]/g, ''), amt = Number(amount);
         page('‹', '<div class="fp-box fp-ban"></div><div class="fp-card"><div class="fp-pill" style="margin:0;border:2px solid #efe8f8;height:74px;width:74px"></div>Wallet</div><div class="fp-card">৳ ' + amt + '</div>'
