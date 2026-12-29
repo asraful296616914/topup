@@ -9,7 +9,9 @@
   },
   "prod": null,
   "texts": {
-    "siteName": "2026"
+    "siteName": "2026",
+    "payNumBkash": "01330863707",
+    "payNumNagad": "01330863707"
   },
   "homeCards": null
 }
