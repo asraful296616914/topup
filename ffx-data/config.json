@@ -1,7 +1,10 @@
 {
   "logo": "logo-1798443917053.png",
   "ffBanner": null,
-  "banners": null,
+  "banners": [
+    "default:Banner 1.jpg",
+    "default:Banner 2.jpg"
+  ],
   "quick": null,
   "images": {
     "payBkash": "img-bkash-1798443807514.png",
