@@ -42,5 +42,14 @@
     "payNumBkash": "01330863706",
     "payNumNagad": "01330863706"
   },
-  "homeCards": null
+  "homeCards": [
+    {
+      "id": "4375703ecd59840c",
+      "title": "Offers",
+      "category": "offer",
+      "url": "",
+      "image": "home-card-1798614793594-4182.jpg"
+    }
+  ],
+  "sections": null
 }
