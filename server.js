@@ -90,7 +90,7 @@ const TEXTS = [
   { id: 'playUrl', label: 'Google Play link', def: '', max: 300, url: true }
 ];
 
-function emptyCfg() { return { logo: null, ffBanner: null, banners: null, quick: null, images: null, prod: null, texts: null, homeCards: null }; }
+function emptyCfg() { return { logo: null, ffBanner: null, banners: null, quick: null, images: null, prod: null, texts: null, homeCards: null, sections: null }; }
 let config = emptyCfg();
 function imgGet(c, k) { return (k === 'logo' || k === 'ffBanner') ? c[k] : ((c.images && c.images[k]) || null); }
 function imgSet(next, k, v) {
@@ -153,12 +153,19 @@ function cleanUrl(u) {
   return u;
 }
 
+const SECTION_ID = /^s[a-f0-9]{8}$/;
+function cardCategory(v) { return v === 'offer' || SECTION_ID.test(String(v || '')) ? v : 'topup'; }
+function sanitizeSections(list) {
+  return (Array.isArray(list) ? list : []).map(function (x) {
+    return { id: String((x && x.id) || ''), title: String((x && x.title) || '').trim().slice(0, 60) };
+  }).filter(function (x) { return SECTION_ID.test(x.id) && x.title; }).slice(0, 15);
+}
 function sanitizeHomeCards(list) {
   if (!Array.isArray(list)) throw new Error('কার্ডের তালিকা ঠিক নেই');
   if (list.length > 30) throw new Error('সর্বোচ্চ ৩০টি নতুন কার্ড রাখা যাবে');
   return list.map(function (x) {
     const title = String((x && x.title) || '').trim().slice(0, 60);
-    const category = x && x.category === 'offer' ? 'offer' : 'topup';
+    const category = cardCategory(x && x.category);
     const image = String((x && x.image) || '');
     const id = String((x && x.id) || '');
     if (!title || !SAFE_FILE.test(image) || !/^[a-f0-9]{12,32}$/i.test(id)) throw new Error('কার্ডের তথ্য ঠিক নেই');
@@ -219,6 +226,8 @@ function loadLocal() {
       config.banners = b.length ? b : null;
     }
     if (j.quick) config.quick = sanitizeQuick(j.quick);
+    const secs = sanitizeSections(j.sections);
+    config.sections = secs.length ? secs : null;
     if (Array.isArray(j.homeCards)) {
       const hc = sanitizeHomeCards(j.homeCards).filter(function (x) { return fs.existsSync(path.join(UPLOAD_DIR, x.image)); });
       config.homeCards = hc.length ? hc : null;
@@ -643,8 +652,17 @@ function applySiteConfig(html) {
     const offers = config.homeCards.filter(function (x) { return x.category === 'offer'; });
     if (tops.length) { const cardAt = html.indexOf('indonesia-server'); const linkEnd = html.indexOf('</a>', cardAt); const gridEnd = html.indexOf('</div>', linkEnd); if (cardAt >= 0 && linkEnd >= 0 && gridEnd >= 0) html = html.slice(0, gridEnd) + tops.map(cardHtml).join('') + html.slice(gridEnd); }
     if (offers.length) {
-      const section = '<div class=\"sec\"><h2><em>OFFERS</em></h2></div><div class=\"grid\">' + offers.map(cardHtml).join('') + '</div>';
-      html = html.replace('<div class=\"sec\"><h2><em>FREE FIRE TOPUP</em></h2></div>', section + '<div class=\"sec\"><h2><em>UID CHECKER</em></h2></div>');
+      const section = '<div class="sec"><h2><em>OFFERS</em></h2></div><div class="grid">' + offers.map(cardHtml).join('') + '</div>';
+      const topHead = '<div class="sec"><h2><em>FREE FIRE TOPUP</em></h2></div>';
+      html = html.replace(topHead, function () { return section + topHead; });
+    }
+    const extra = (config.sections || []).map(function (s) {
+      const cards = config.homeCards.filter(function (x) { return x.category === s.id; });
+      return cards.length ? '<div class="sec"><h2><em>' + esc(s.title) + '</em></h2></div><div class="grid">' + cards.map(cardHtml).join('') + '</div>' : '';
+    }).join('');
+    if (extra) {
+      const ucHead = '<div class="sec"><h2><em>UID CHECKER</em></h2></div>';
+      html = html.replace(ucHead, function () { return extra + ucHead; });
     }
   }
   html = applyTexts(html, inj);
@@ -790,6 +808,7 @@ function currentView() {
     banners: bannerList().map(function (e) { return { id: e, src: bannerSrc(e), isDefault: !isUploaded(e) }; }),
     bannersCustom: !!config.banners,
     quick: config.quick || DEFAULT_QUICK,
+    sections: config.sections || [],
     homeCards: (config.homeCards || []).map(function (x) {
       const g = x.page || {};
       return { id: x.id, key: 'card:' + x.id, isCard: true, category: x.category, url: x.url, src: '/uploads/' + x.image,
@@ -899,13 +918,35 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 200, currentView());
     }
 
+    if (req.method === 'POST' && pathname === '/api/admin/section') {
+      const body = await readJson(req, 4096);
+      const list = (config.sections || []).slice();
+      const act = String(body.action || '');
+      const i = list.findIndex(function (x) { return x.id === String(body.id || ''); });
+      const title = String(body.title || '').trim().slice(0, 60);
+      if (act !== 'delete' && !title) throw new Error('সেকশনের নাম লিখুন');
+      if (act === 'add') {
+        if (list.length >= 15) throw new Error('সর্বোচ্চ ১৫টি সেকশন রাখা যাবে');
+        list.push({ id: 's' + crypto.randomBytes(4).toString('hex'), title: title });
+      } else if (i < 0) {
+        throw new Error('সেকশনটি পাওয়া যায়নি');
+      } else if (act === 'rename') {
+        list[i] = { id: list[i].id, title: title };
+      } else if (act === 'delete') {
+        if ((config.homeCards || []).some(function (c) { return c.category === list[i].id; })) throw new Error('আগে এই সেকশনের কার্ডগুলো সরান বা ডিলিট করুন');
+        list.splice(i, 1);
+      } else { throw new Error('ভুল কাজ'); }
+      await commit(Object.assign({}, config, { sections: list.length ? list : null }), 'Manage sections', [], []);
+      return sendJson(res, 200, currentView());
+    }
+
     if (req.method === 'POST' && pathname === '/api/admin/home-card') {
       const body = await readJson(req, Math.ceil(MAX_UPLOAD_BYTES * 1.4) + 8192);
       const list = (config.homeCards || []).slice();
       const act = String(body.action || '');
       const idx = list.findIndex(function (x) { return x.id === String(body.id || ''); });
       const title = String(body.title || '').trim().slice(0, 60);
-      const category = body.category === 'offer' ? 'offer' : 'topup';
+      const category = cardCategory(body.category);
       const url = cleanUrl(body.url || '');
       const add = [], del = [];
       let image = idx >= 0 ? list[idx].image : '';

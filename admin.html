@@ -244,6 +244,7 @@ main.sm{max-width:520px;padding:0}
 .bn-row{background:#f6f9ff}
 .s-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:96px;border:2px dashed #a9b9dc;border-radius:14px;background:transparent;color:#2563eb;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer}
 .hc-prev{display:block;width:120px;height:120px;object-fit:cover;border-radius:14px;margin:0 auto 12px}
+.s-addsec{width:100%;min-height:64px;margin:14px 0}
 </style>
 </head>
 <body>
@@ -523,6 +524,34 @@ function renderSite(root){
   siteRoot=box;drawSite();
 }
 
+function secOptions(){
+  return [{id:'topup',title:tv('sec1')},{id:'offer',title:tv('secOffer')}].concat(state.cfg.sections||[]).map(function(s){return '<option value="'+s.id+'">'+esc(s.title)+'</option>'}).join('');
+}
+function secName(cat){
+  if(cat==='offer')return tv('secOffer');
+  var s=(state.cfg.sections||[]).filter(function(x){return x.id===cat})[0];return s?s.title:tv('sec1');
+}
+function editSection(id){
+  var s=(state.cfg.sections||[]).filter(function(x){return x.id===id})[0];
+  openSheet(s?'Edit section':'Add new section',function(b){
+    var box=sc(1,'edit','Section name','Shown as a heading on the home page');
+    $('.sc-b',box).innerHTML='<input class="inp" id="secTitle" maxlength="60" placeholder="Example: PUBG TOPUP"><div class="btns"><button type="button" class="btn sm" id="secSave">'+icon('save','width:16px;height:16px')+(s?'Save name':'Add section')+'</button>'+(s?'<button type="button" class="btn ghost sm" id="secDel">'+icon('trash','width:16px;height:16px')+'Delete</button>':'')+'</div>';
+    b.appendChild(box);
+    $('#secTitle',box).value=s?s.title:'';
+    async function send(body,msg){
+      b.classList.add('busy');
+      try{state.cfg=await api('/api/admin/section',body);drawSite();closeSheet();toast(msg,'ok')}
+      catch(e){toast(e.message,'bad');b.classList.remove('busy')}
+    }
+    $('#secSave',box).onclick=function(){
+      var title=$('#secTitle',box).value.trim();
+      if(!title){toast('Section name is required','bad');return}
+      send({action:s?'rename':'add',id:s?s.id:'',title:title},s?'Section renamed':'Section added');
+    };
+    if(s)$('#secDel',box).onclick=function(){if(confirm('Delete “'+s.title+'”?'))send({action:'delete',id:s.id},'Section deleted')};
+  });
+}
+
 function drawSite(){
   if(!siteRoot||!document.body.contains(siteRoot))return;
   var c=state.cfg,I=c.images,logo=I.logo.src||I.logo.def,bn=c.banners,q=c.quick,P=c.products;
@@ -546,6 +575,8 @@ function drawSite(){
      }).join('')+'</div>'+
      sec('secOffer')+'<div class="s-grid">'+hcs('offer')+addTile('offer')+'</div>'+
      sec('sec1')+'<div class="s-grid">'+top.map(pc).join('')+hcs('topup')+addTile('topup')+'</div>'+
+     (state.cfg.sections||[]).map(function(s){return '<div class="ed s-sec"><i></i><h3>'+esc(s.title)+'</h3>'+pen('Edit section','s:'+s.id)+'</div><div class="s-grid">'+hcs(s.id)+addTile(s.id)+'</div>'}).join('')+
+     '<button type="button" class="s-add s-addsec" data-edit="s:">'+icon('plus','width:22px;height:22px')+'<span>Add new section</span></button>'+
      sec('sec2')+'<div class="s-grid">'+uc.map(pc).join('')+'</div>'+
      '<div class="s-sec"><i></i><h3>POPUP</h3></div>'+
      '<div class="ed"><div class="s-pop"><img src="'+esc(I.pop.src||I.pop.def)+'" alt=""><p>'+esc(tv('pop')).replace(/\n/g,'<br>')+'</p><span class="pcl">CLOSE</span></div>'+pen('Edit popup','pop',true)+'</div>'+
@@ -563,7 +594,8 @@ function drawSite(){
   siteRoot.querySelectorAll('[data-edit]').forEach(function(b){
     b.onclick=function(){
       var k=b.dataset.edit;
-      if(k.indexOf('h:')===0)editProduct('card:'+k.slice(2));else if(k.indexOf('add:')===0)editCard(null,k.slice(4));
+      if(k.indexOf('s:')===0)editSection(k.slice(2));
+      else if(k.indexOf('h:')===0)editProduct('card:'+k.slice(2));else if(k.indexOf('add:')===0)editCard(null,k.slice(4));
       else if(k==='logo')editLogo();else if(k==='banners')editBanners();else if(k==='pop')editPop();
       else if(k.indexOf('p:')===0)editProduct(k.slice(2));else if(k.indexOf('t:')===0)editText(k.slice(2));
       else editQuick(parseInt(k.slice(1),10));
@@ -610,7 +642,7 @@ function editCard(id,cat,done){
     var p=sc(1,'img','Picture','PNG / JPG / WEBP, max 3MB');
     $('.sc-b',p).innerHTML='<img class="hc-prev" alt=""'+(x?' src="'+esc(x.src)+'"':' style="display:none"')+'><label class="drop"><input type="file" accept="image/png,image/jpeg,image/webp" hidden>'+(x?'Choose a new image<small>Leave empty to keep the current image</small>':'Choose card image<small>Required</small>')+'</label>';
     var d=sc(2,'edit','Name & section','Where the card is shown on the home page');
-    $('.sc-b',d).innerHTML='<label class="lb">Card name</label><input class="inp" id="heTitle" maxlength="60"><label class="lb">Show in section</label><select class="inp" id="heCat"><option value="topup">'+esc(tv('sec1'))+'</option><option value="offer">'+esc(tv('secOffer'))+'</option></select><label class="lb">Card link (optional)</label><input class="inp" id="heUrl" inputmode="url" autocapitalize="off" placeholder="https://example.com/offer"><div class="btns"><button type="button" class="btn sm" id="heSave">'+ic('save')+(x?'Save changes':'Add card')+'</button>'+(x?'<button type="button" class="btn ghost sm" id="heDel">'+ic('trash')+'Delete</button>':'')+'</div>';
+    $('.sc-b',d).innerHTML='<label class="lb">Card name</label><input class="inp" id="heTitle" maxlength="60"><label class="lb">Show in section</label><select class="inp" id="heCat">'+secOptions()+'</select><label class="lb">Card link (optional)</label><input class="inp" id="heUrl" inputmode="url" autocapitalize="off" placeholder="https://example.com/offer"><div class="btns"><button type="button" class="btn sm" id="heSave">'+ic('save')+(x?'Save changes':'Add card')+'</button>'+(x?'<button type="button" class="btn ghost sm" id="heDel">'+ic('trash')+'Delete</button>':'')+'</div>';
     b.appendChild(p);b.appendChild(d);
     $('#heTitle',d).value=x?x.title:'';$('#heCat',d).value=x?x.category:(cat||'topup');$('#heUrl',d).value=x&&x.url||'';
     var file=$('input[type=file]',p),prev=$('.hc-prev',p);
@@ -636,7 +668,7 @@ function editCard(id,cat,done){
 function renderHomeCards(root){
   root.innerHTML='<h2 class="sec-title">Home Cards & Offers</h2><p class="d" style="color:var(--mu);font-size:13px;line-height:1.6;margin:0 2px 16px">Add new cards to FREE FIRE TOPUP or create cards under the OFFERS section. Each card has an image, title and optional link.</p>';
   var add=document.createElement('div');add.className='card';
-  add.innerHTML='<h2>Add new card</h2><label class="lb">Card title</label><input class="inp" id="hcTitle" maxlength="60" placeholder="Example: Eid Special Offer"><label class="lb">Show in section</label><select class="inp" id="hcCat"><option value="topup">'+esc(tv('sec1'))+'</option><option value="offer">'+esc(tv('secOffer'))+'</option></select><label class="lb">Card link (optional)</label><input class="inp" id="hcUrl" inputmode="url" autocapitalize="off" placeholder="https://example.com/offer"><label class="lb">Card image</label><label class="drop"><input type="file" id="hcFile" accept="image/png,image/jpeg,image/webp" hidden>Choose card image<small>PNG / JPG / WEBP, max 3MB</small></label><div class="btns" style="margin-top:12px"><button type="button" class="btn" id="hcAdd">'+icon('plus','width:16px;height:16px')+'Add card</button></div>';
+  add.innerHTML='<h2>Add new card</h2><label class="lb">Card title</label><input class="inp" id="hcTitle" maxlength="60" placeholder="Example: Eid Special Offer"><label class="lb">Show in section</label><select class="inp" id="hcCat">'+secOptions()+'</select><label class="lb">Card link (optional)</label><input class="inp" id="hcUrl" inputmode="url" autocapitalize="off" placeholder="https://example.com/offer"><label class="lb">Card image</label><label class="drop"><input type="file" id="hcFile" accept="image/png,image/jpeg,image/webp" hidden>Choose card image<small>PNG / JPG / WEBP, max 3MB</small></label><div class="btns" style="margin-top:12px"><button type="button" class="btn" id="hcAdd">'+icon('plus','width:16px;height:16px')+'Add card</button></div>';
   root.appendChild(add);
   var list=document.createElement('div');list.className='card';list.innerHTML='<h2>Existing cards</h2><p class="d">Edit card details, replace the image, or delete a card.</p><div id="hcList"></div>';root.appendChild(list);
   function draw(){
@@ -644,7 +676,7 @@ function renderHomeCards(root){
     if(!items.length){el.innerHTML='<div class="soon">No extra cards yet. Add your first card above.</div>';return;}
     items.forEach(function(x){
       var r=document.createElement('div');r.className='bn-row';
-      r.innerHTML='<img src="'+esc(x.src)+'" alt=""><div class="m">'+esc(x.title)+'<small>'+esc(tv(x.category==='offer'?'secOffer':'sec1'))+'</small></div><div class="bn-act"><button type="button" class="ib" data-a="edit" aria-label="Edit">'+icon('edit','width:16px;height:16px')+'</button><button type="button" class="ib del" data-a="del" aria-label="Delete">'+icon('trash','width:16px;height:16px')+'</button></div>';
+      r.innerHTML='<img src="'+esc(x.src)+'" alt=""><div class="m">'+esc(x.title)+'<small>'+esc(secName(x.category))+'</small></div><div class="bn-act"><button type="button" class="ib" data-a="edit" aria-label="Edit">'+icon('edit','width:16px;height:16px')+'</button><button type="button" class="ib del" data-a="del" aria-label="Delete">'+icon('trash','width:16px;height:16px')+'</button></div>';
       $('[data-a=edit]',r).onclick=function(){editProduct(x.key);};
       $('[data-a=del]',r).onclick=async function(){if(!confirm('Delete “'+x.title+'”?'))return;r.classList.add('busy');try{state.cfg=await api('/api/admin/home-card',{action:'delete',id:x.id});drawSite();draw();toast('Card deleted','ok')}catch(e){toast(e.message,'bad');r.classList.remove('busy')}};
       el.appendChild(r);
@@ -840,7 +872,7 @@ function drawProduct(b,key){
     b.appendChild(cp);
     $('input',cp).onchange=async function(){var f=this.files[0];if(!f)return;try{card({action:'update',dataUrl:await prepImage(f,800,true)},'Picture saved')}catch(e){toast(e.message,'bad')}};
     var cs=sc(n++,'plus','Show in section','Section and optional link');
-    $('.sc-b',cs).innerHTML='<label class="lb">Show in section</label><select class="inp" id="pCat"><option value="topup">'+esc(tv('sec1'))+'</option><option value="offer">'+esc(tv('secOffer'))+'</option></select><label class="lb">External link <span class="opt">(leave empty to open the card page)</span></label><input class="inp" id="pUrl" inputmode="url" autocapitalize="off"><div class="btns"><button type="button" class="btn sm" id="pSec">'+ic('save')+'Save</button></div>';
+    $('.sc-b',cs).innerHTML='<label class="lb">Show in section</label><select class="inp" id="pCat">'+secOptions()+'</select><label class="lb">External link <span class="opt">(leave empty to open the card page)</span></label><input class="inp" id="pUrl" inputmode="url" autocapitalize="off"><div class="btns"><button type="button" class="btn sm" id="pSec">'+ic('save')+'Save</button></div>';
     b.appendChild(cs);
     $('#pCat',cs).value=p.category;$('#pUrl',cs).value=p.url||'';
     $('#pSec',cs).onclick=function(){card({action:'update',category:$('#pCat',cs).value,url:$('#pUrl',cs).value.trim()},'Saved')};
