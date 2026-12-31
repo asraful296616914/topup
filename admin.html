@@ -591,6 +591,7 @@ function drawSite(){
      '</div>'+
      '</div>';
   siteRoot.innerHTML=h;
+  var rb=document.createElement('button');rb.type='button';rb.className='s-add s-addsec';rb.innerHTML='<span>🎁 Redeem Code বানান</span>';rb.onclick=redeemSheet;siteRoot.prepend(rb);
   var tg=siteRoot.querySelector('#ucTg');
   if(tg)tg.onclick=async function(){
     tg.disabled=true;
@@ -697,6 +698,37 @@ function renderHomeCards(root){
     catch(e){toast(e.message,'bad')}btn.disabled=false;btn.innerHTML=old;
   };
   draw();
+}
+
+function redeemSheet(){
+  openSheet('Redeem codes',function(b){
+    b.innerHTML='<label class="lb">পুরস্কারের ধরন</label><select class="inp" id="rdKind"><option value="taka">টাকা (ওয়ালেটে যোগ হবে)</option><option value="Diamond">ডায়মন্ড</option><option value="Weekly">Weekly</option><option value="Monthly">Monthly</option></select><label class="lb">পরিমাণ / বিবরণ (যেমন 50, 115 Diamond)</label><input class="inp" id="rdVal"><label class="lb">কয়টি কোড (১-৫০)</label><input class="inp" id="rdNum" type="number" value="1" min="1" max="50"><button type="button" class="s-add s-addsec" id="rdMake"><span>কোড বানান</span></button><div id="rdList"></div>';
+    var el=function(s){return b.querySelector(s)};
+    function draw(j){
+      var list=el('#rdList');list.innerHTML='';
+      j.codes.forEach(function(c){
+        var d=document.createElement('div');d.className='card';
+        d.innerHTML='<b>'+esc(c.code)+'</b><br>'+esc(c.reward)+'<br><small>'+(c.used_at?'ব্যবহার করেছে: '+esc(c.email||'')+(c.player_uid?' | UID: '+esc(c.player_uid):'')+(c.delivered?' | ✅ দেওয়া হয়েছে':' | ⏳ দেওয়া বাকি'):'অব্যবহৃত')+'</small><br>';
+        function btn(t,f){var x=document.createElement('button');x.type='button';x.textContent=t;x.style.cssText='margin:6px 6px 0 0;padding:6px 12px';x.onclick=f;d.appendChild(x)}
+        if(!c.used_at){btn('কপি',function(){navigator.clipboard.writeText(c.code).then(function(){toast('কপি হয়েছে','ok')})});btn('ডিলিট',function(){call('delete',{code:c.code})})}
+        else if(!c.delivered)btn('দেওয়া হয়েছে',function(){call('delivered',{code:c.code})});
+        list.appendChild(d);
+      });
+    }
+    async function call(action,data){
+      try{var j=await api('/api/admin/redeem',{action:action,data:data});draw(j);if(action==='create')toast(j.created.length+'টি কোড তৈরি হয়েছে','ok')}
+      catch(e){toast(e.message,'bad')}
+    }
+    el('#rdMake').onclick=async function(){
+      var k=el('#rdKind').value,v=el('#rdVal').value.trim(),btn=this;
+      if(!v){toast('পরিমাণ বা বিবরণ লিখুন','bad');return}
+      var data={count:parseInt(el('#rdNum').value,10)||1};
+      if(k==='taka'){data.kind='taka';data.amount=Number(v);if(!(data.amount>0)){toast('টাকার সঠিক পরিমাণ লিখুন','bad');return}}
+      else{data.kind='item';data.reward=k+': '+v}
+      btn.disabled=true;await call('create',data);btn.disabled=false;
+    };
+    call('list',{});
+  });
 }
 
 function numberCard(){

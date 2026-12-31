@@ -2874,7 +2874,33 @@ setInterval(fetchFreshAccountConfig, 15000);
 // 11. MY CODES PAGE
 // ==========================================
 (function(){
-  var REDEEM_URL='#'; // "Redeem Code" বাটনের লিংক/পেজ এখানে বসান
+  function note(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(function(){t.classList.remove('show')},2600); }
+  function loadCodes(){
+    var sb=window.FFX_SB; if(!sb){ if(location.hash==='#my-codes') setTimeout(loadCodes,800); return; }
+    sb.from('redeem_codes').select('code,reward,delivered,used_at').order('used_at',{ascending:false}).then(function(r){
+      if(r.data) window.renderCodes(r.data.map(function(c){ return {title:c.reward+(c.delivered?' ✅':' ⏳ প্রসেসিং'),code:c.code}; }));
+    });
+  }
+  function redeemBox(){
+    var w=document.createElement('div');
+    w.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px';
+    var f='width:100%;box-sizing:border-box;margin-top:10px;padding:13px;border-radius:12px;border:2px solid #d9ccf5;font:inherit;font-size:16px;background:#fff;color:#111';
+    var bt='width:100%;margin-top:12px;padding:13px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;';
+    w.innerHTML='<div style="background:#fff;color:#1a1030;border-radius:18px;padding:20px;width:100%;max-width:360px"><b style="font-size:19px">Redeem Code</b><input style="'+f+'" id="rdCode" placeholder="কোড পেস্ট করুন"><input style="'+f+'" id="rdUid" inputmode="numeric" placeholder="Player UID (ডায়মন্ড/Weekly/Monthly হলে)"><p id="rdMsg" style="margin:10px 0 0;min-height:20px"></p><button type="button" style="'+bt+'background:#781dd8;color:#fff" id="rdGo">পুরস্কার নিন</button><button type="button" style="'+bt+'background:#eee;color:#333" id="rdNo">বন্ধ করুন</button></div>';
+    document.body.appendChild(w);
+    var el=function(s){return w.querySelector(s)};
+    el('#rdNo').onclick=function(){ w.remove(); };
+    el('#rdGo').onclick=function(){
+      var btn=this, code=el('#rdCode').value.trim(), msg=el('#rdMsg');
+      if(!code){ msg.textContent='কোড লিখুন'; return; }
+      btn.disabled=true; msg.textContent='চেক করা হচ্ছে...';
+      window.FFX_SB.rpc('redeem_code',{p_code:code,p_uid:el('#rdUid').value.trim()}).then(function(r){
+        btn.disabled=false; var d=r.data||{};
+        if(d.status==='ok'){ w.remove(); note(d.kind==='taka'?d.reward+' ওয়ালেটে যোগ হয়েছে':d.reward+' অর্ডার নেওয়া হয়েছে'); loadCodes(); if(d.kind==='taka') setTimeout(function(){location.reload()},1800); return; }
+        msg.textContent={used:'এই কোড আগে ব্যবহার হয়েছে',not_found:'ভুল কোড',need_uid:(d.reward||'')+' পেতে Player UID দিন',login:'আগে লগইন করুন'}[d.status]||'সমস্যা হয়েছে, আবার চেষ্টা করুন';
+      });
+    };
+  }
   var list=document.getElementById('cdList'), empty=document.getElementById('cdEmpty');
   var panel=document.getElementById('accPanel');
   var navLinks=[].slice.call(document.querySelectorAll('nav.nav a'));
@@ -2906,10 +2932,13 @@ setInterval(fetchFreshAccountConfig, 15000);
   document.getElementById('cdMenu').onclick=function(){ document.getElementById('avBtn').click(); };
   document.getElementById('cdOrder').onclick=function(e){ e.preventDefault(); location.hash=''; if(navHome) navHome.classList.add('on'); };
   document.getElementById('cdRedeem').onclick=function(){
-    if(REDEEM_URL && REDEEM_URL!=='#'){ location.href=REDEEM_URL; return; }
-    var t=document.getElementById('toast'); t.textContent='Redeem Code পেজ শীঘ্রই আসছে'; t.classList.add('show'); setTimeout(function(){t.classList.remove('show')},2400);
+    if(!window.FFX_LOGGED){ location.hash='login'; return; }
+    if(!window.FFX_SB){ note('একটু পরে আবার চেষ্টা করুন'); return; }
+    redeemBox();
   };
   window.addEventListener('hashchange',sync);
+  window.addEventListener('hashchange',function(){ if(location.hash==='#my-codes') loadCodes(); });
+  if(location.hash==='#my-codes') loadCodes();
   sync();
 })();
 </script>

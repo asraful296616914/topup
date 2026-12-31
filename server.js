@@ -931,6 +931,20 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 200, currentView());
     }
 
+    if (req.method === 'POST' && pathname === '/api/admin/redeem') {
+      const body = await readJson(req, 4096);
+      const key = process.env.FFX_REDEEM_KEY || '';
+      if (!key) return sendJson(res, 503, { error: 'Render এ FFX_REDEEM_KEY সেট করা নেই' });
+      const pub = 'sb_publishable_9_D1Vhan9v-7gSM6CGJGYQ_eJ0KaXR6';
+      const out = await fetch('https://qhbhkvfiirimqhwohasp.supabase.co/rest/v1/rpc/admin_redeem', {
+        method: 'POST', headers: { apikey: pub, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_key: key, p_action: String(body.action || 'list'), p_data: body.data || {} }),
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!out.ok) return sendJson(res, 400, { error: 'কাজটি হয়নি, তথ্য ঠিক আছে কি না দেখুন' });
+      return sendJson(res, 200, await out.json());
+    }
+
     if (req.method === 'POST' && pathname === '/api/admin/section') {
       const body = await readJson(req, 4096);
       const list = (config.sections || []).slice();
