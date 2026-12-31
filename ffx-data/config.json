@@ -6,7 +6,20 @@
     "default:Banner 1.jpg",
     "default:Banner 2.jpg"
   ],
-  "quick": null,
+  "quick": [
+    {
+      "label": "Telegram",
+      "url": "https://t.me/Asraful_29"
+    },
+    {
+      "label": "Join Group",
+      "url": ""
+    },
+    {
+      "label": "YouTube",
+      "url": ""
+    }
+  ],
   "images": {
     "payBkash": "img-bkash-1798443807514.png",
     "payNagad": "img-nagad-1798443815220.png"
