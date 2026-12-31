@@ -3179,7 +3179,8 @@ setInterval(fetchFreshAccountConfig, 15000);
     inp.addEventListener('input',function(){ token++; btn.disabled=false; btn.textContent=LBL; if(isUc) clearDetail(box); });
     btn.onclick=function(){
       var uid=inp.value.trim(), my=++token;
-      if(uid.length<6){ show(box,'err','সঠিক প্লেয়ার আইডি দিন','warn'); return; }
+      if(uid.length<6){ if(isUc) show(box,'err','সঠিক প্লেয়ার আইডি দিন','warn'); else btn.textContent='সঠিক প্লেয়ার আইডি দিন'; return; }
+      var result='';
       btn.disabled=true; btn.textContent='চেক করা হচ্ছে...';
       box.className='pname'; box.textContent='';
       if(ids[0]==='ucChk') showLoading(box);
@@ -3190,16 +3191,18 @@ setInterval(fetchFreshAccountConfig, 15000);
         .then(function(d){
           if(my!==token) return;
           var name=pickName(d);
-          if(name){ if(ids[0]==='ucChk'){ box.className='pname'; box.textContent=''; renderDetail(d,box); } else show(box,'ok',name,'chk'); }
-          else { show(box,'err',isUc?NODATA:'এই আইডির কোনো প্লেয়ার পাওয়া যায়নি','warn'); clearDetail(box); }
+          if(name){ if(ids[0]==='ucChk'){ box.className='pname'; box.textContent=''; renderDetail(d,box); } else result='✓ '+name; }
+          else if(isUc){ show(box,'err',NODATA,'warn'); clearDetail(box); }
+          else result='এই আইডির কোনো প্লেয়ার পাওয়া যায়নি';
         })
         .catch(function(){
           if(my!==token) return;
-          show(box,'err',isUc?NODATA:'নাম চেক করা যায়নি, আবার চেষ্টা করুন','warn'); clearDetail(box);
+          if(isUc){ show(box,'err',NODATA,'warn'); clearDetail(box); }
+          else result='নাম চেক করা যায়নি, আবার চেষ্টা করুন';
         })
         .then(function(){
           clearTimeout(to);
-          if(my===token){ btn.disabled=false; btn.textContent=LBL; }
+          if(my===token){ btn.disabled=false; btn.textContent=result||LBL; }
         });
     };
   });
