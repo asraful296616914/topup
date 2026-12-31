@@ -19,8 +19,8 @@
   + '@media(max-width:380px){.fp-col{padding:16px 14px 7px}.fp-col h3{font-size:20px}.fp-col li{font-size:16px}.fp-al{font-size:18px;padding:14px 16px}}';
   function $(q, r) { return r.querySelector(q); }
   function alertBox(msg, ok) {
-    var b = document.createElement('div'); b.className = 'fp-al'; b.style.background = ok ? '#15803d' : 'rgba(184,70,60,.92)';
-    b.innerHTML = '<svg width="30" height="34" viewBox="0 0 24 28"><path fill="#fff" d="M12 0 23 4v9c0 8-6 13-11 15C7 26 1 21 1 13V4z"/><path fill="#b8463c" d="M10.5 7h3v9h-3zm0 11h3v3h-3z"/></svg><span></span>';
+    var b = document.createElement('div'); b.className = ok ? 'fp-al ok' : 'fp-al'; b.style.background = ok ? '#15803d' : 'rgba(184,70,60,.92)';
+    b.innerHTML = ok ? '<b>✓</b><span></span>' : '<svg width="30" height="34" viewBox="0 0 24 28"><path fill="#fff" d="M12 0 23 4v9c0 8-6 13-11 15C7 26 1 21 1 13V4z"/><path fill="#b8463c" d="M10.5 7h3v9h-3zm0 11h3v3h-3z"/></svg><span></span>';
     b.lastChild.textContent = msg; document.body.appendChild(b); setTimeout(function () { b.remove(); }, 4500);
   }
   function src(id) { var i = document.getElementById(id); return i ? i.getAttribute('src') : ''; }
@@ -31,21 +31,34 @@
   }
   var M = { bkash: ['bKash', '#be3a70', '*247#', 'payImgBkash'], nagad: ['Nagad', '#cd3430', '*167#', 'payImgNagad'] };
 
+  function siteName() { var l = document.querySelector('header img'); return window.__SITE || (l && l.alt) || 'Wallet'; }
+  // অ্যাডমিন প্যানেলে দেওয়া সাইটের Telegram সাপোর্ট লিংকই ব্যবহার হবে
+  function support() {
+    if (window.syncAccountLinks) window.syncAccountLinks();
+    var a = document.querySelector('[data-link="telegram-channel"]');
+    if (a && /^https?:/i.test(a.getAttribute('href'))) a.click();
+    else alertBox('সাপোর্ট লিংক এখনো দেওয়া হয়নি।');
+  }
+
   function open(amount) {
     var sb = window.FFX_SB;
     if (!sb) { alertBox('একটু পরে আবার চেষ্টা করুন।'); return; }
     var logo = document.querySelector('header img'), logoUrl = logo ? logo.src : '';
     var wrap = document.createElement('div'); wrap.className = 'fp'; document.body.appendChild(wrap);
     function page(icon, body) {
-      wrap.innerHTML = '<div class="fp-in"><div class="fp-top"><button class="fp-back">' + icon + '</button><button class="fp-x">✕</button></div>' + body + '</div>';
+      wrap.innerHTML = '<div class="fp-in"><div class="fp-top"><button class="fp-back">' + icon + '</button><button class="fp-x"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>' + body + '</div>';
       $('.fp-x', wrap).onclick = function () { wrap.remove(); };
       wrap.scrollTop = 0;
     }
     function choose() {
       var picked = '';
-      page('⌂', '<div class="fp-pill"></div><h2>Wallet</h2><div class="fp-bar">মোবাইল ব্যাংকিং</div><div class="fp-grid"></div><button class="fp-pay"></button>');
+      page("<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M3 10l9-7 9 7v11H3zM9 21v-7h6v7\"/></svg>", '<div class="fp-pill"></div><h2></h2><div class="fp-acts"><button data-a="sup"><svg class="ic" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 13h3v6H4zM17 13h3v6h-3z"/></svg>সাপোর্ট</button><button data-a="info"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7v.1"/></svg>তথ্যাদি</button><button data-a="det"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>বিস্তারিত</button></div><div class="fp-bar">মোবাইল ব্যাংকিং</div><div class="fp-grid"></div><button class="fp-pay"></button>');
       $('.fp-back', wrap).onclick = function () { wrap.remove(); };
       pic($('.fp-pill', wrap), logoUrl, '');
+      $('h2', wrap).textContent = siteName();
+      $('[data-a=sup]', wrap).onclick = support;
+      $('[data-a=info]', wrap).onclick = function () { alertBox('মাধ্যম বাছাই করে Send Money করুন, তারপর ট্রানজেকশন আইডি দিন।', true); };
+      $('[data-a=det]', wrap).onclick = function () { alertBox('পরিমাণ: ' + Number(amount).toFixed(2) + ' BDT', true); };
       Object.keys(M).forEach(function (k) {
         var b = document.createElement('button'); b.className = 'fp-box'; pic(b, src(M[k][3]), M[k][0]);
         b.onclick = function () { picked = k; [].forEach.call(wrap.querySelectorAll('.fp-box'), function (x) { x.classList.toggle('on', x === b); }); pay(k); };
@@ -61,15 +74,16 @@
       get.then(function (r) {
         if (r.error) { alertBox('নম্বর আনা যায়নি।'); return; }
         var num = String(r.data[k]).replace(/[^0-9+]/g, ''), amt = Number(amount);
-        page('‹', '<div class="fp-box fp-ban"></div><div class="fp-card"><div class="fp-pill" style="margin:0;border:2px solid #efe8f8;height:74px;width:74px"></div>Wallet</div><div class="fp-card">৳ ' + amt + '</div>'
+        page("<svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 5l-7 7 7 7\"/></svg>", '<div class="fp-box fp-ban"></div><div class="fp-card"><div class="fp-pill" style="margin:0;border:2px solid #efe8f8;height:74px;width:74px"></div><span class="fp-name"></span></div><div class="fp-card">৳ ' + amt + '</div>'
           + '<div class="fp-col" style="background:' + m[1] + '"><h3>ট্রানজেকশন আইডি দিন</h3><input placeholder="ট্রানজেকশন আইডি দিন"><ul>'
           + '<li>' + m[2] + ' ডায়াল করে আপনার ' + m[0] + ' মোবাইল মেনুতে যান অথবা ' + m[0] + ' অ্যাপ খুলুন।</li><li>Send Money -এ ক্লিক করুন।</li>'
-          + '<li>এই নম্বরে টাকা পাঠান।<b>' + num + '</b><button class="fp-copy">⧉ কপি</button></li><li>টাকার পরিমাণঃ<b>' + amt + '</b></li>'
+          + '<li>এই নম্বরে টাকা পাঠান।<b>' + num + '</b><button class="fp-copy"><svg viewBox="0 0 24 24"><path d="M8 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2M14 4h2a2 2 0 0 1 2 2v4M9 2h4v4H9zM21 14H10m3-3-3 3 3 3"/></svg>কপি</button></li><li>টাকার পরিমাণঃ<b>' + amt + '</b></li>'
           + '<li>নিশ্চিত করে এখন আপনার ' + m[0] + ' PIN লিখুন।</li><li>টাকা পাঠান এবং ট্রানজ্যাকশন আইডি কপি করুন।</li><li>ট্রানজ্যাকশন আইডি লিখে ভেরিফাই চাপুন।</li></ul></div><button class="fp-ver">ভেরিফাই</button>');
         $('.fp-back', wrap).onclick = choose;
         pic($('.fp-ban', wrap), src(m[3]), m[0]);
         pic($('.fp-card .fp-pill', wrap), logoUrl, '');
-        $('.fp-copy', wrap).onclick = function () { navigator.clipboard.writeText(num).then(function () { alertBox('নম্বর কপি হয়েছে।', true); }); };
+        $('.fp-name', wrap).textContent = siteName();
+        $('.fp-copy', wrap).onclick = function () { navigator.clipboard.writeText(num).then(function () { alertBox('কপি হয়েছে!', true); }, function () { alertBox('কপি হয়নি, নম্বরটি চেপে ধরে কপি করুন।'); }); };
         var v = $('.fp-ver', wrap);
         v.onclick = function () {
           var trx = $('input', wrap).value.trim();
@@ -86,6 +100,6 @@
     }
     choose();
   }
-  var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  var st = document.createElement('style'); st.textContent = css + ".fp{background:#f2f7fe}.fp::before{content:\"\";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2730%27%20height%3D%2742%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23e6eefa%27%20stroke-width%3D%271.3%27%3E%3Cpath%20transform%3D%27translate%280%200%29%27%20d%3D%27M15%200C16%203%2017%204%2020%204V8C26%209%2030%2014%2030%2021S26%2033%2020%2034V38C17%2038%2016%2039%2015%2042C14%2039%2013%2038%2010%2038V34C4%2033%200%2028%200%2021S4%209%2010%208V4C13%204%2014%203%2015%200Z%27/%3E%3Cpath%20transform%3D%27translate%28-15%20-21%29%27%20d%3D%27M15%200C16%203%2017%204%2020%204V8C26%209%2030%2014%2030%2021S26%2033%2020%2034V38C17%2038%2016%2039%2015%2042C14%2039%2013%2038%2010%2038V34C4%2033%200%2028%200%2021S4%209%2010%208V4C13%204%2014%203%2015%200Z%27/%3E%3Cpath%20transform%3D%27translate%2815%20-21%29%27%20d%3D%27M15%200C16%203%2017%204%2020%204V8C26%209%2030%2014%2030%2021S26%2033%2020%2034V38C17%2038%2016%2039%2015%2042C14%2039%2013%2038%2010%2038V34C4%2033%200%2028%200%2021S4%209%2010%208V4C13%204%2014%203%2015%200Z%27/%3E%3Cpath%20transform%3D%27translate%28-15%2021%29%27%20d%3D%27M15%200C16%203%2017%204%2020%204V8C26%209%2030%2014%2030%2021S26%2033%2020%2034V38C17%2038%2016%2039%2015%2042C14%2039%2013%2038%2010%2038V34C4%2033%200%2028%200%2021S4%209%2010%208V4C13%204%2014%203%2015%200Z%27/%3E%3Cpath%20transform%3D%27translate%2815%2021%29%27%20d%3D%27M15%200C16%203%2017%204%2020%204V8C26%209%2030%2014%2030%2021S26%2033%2020%2034V38C17%2038%2016%2039%2015%2042C14%2039%2013%2038%2010%2038V34C4%2033%200%2028%200%2021S4%209%2010%208V4C13%204%2014%203%2015%200Z%27/%3E%3C/g%3E%3C/svg%3E\");-webkit-mask-image:linear-gradient(#000 25%,transparent 90%);mask-image:linear-gradient(#000 25%,transparent 90%)}.fp-top{height:50px;padding:0 20px;align-items:center;background:#fafcff}.fp-bar{background:#004db8}.fp-grid{gap:24px;margin-top:22px;padding:0 10px}.fp-box{height:66px}.fp-box img{max-height:40px}.fp-box.on{border-color:#004db8}.fp-pay{background:#d4e5fe;color:#0b56c4}.fp-ban{height:64px}.fp-ban img{max-height:42px}.fp-card:not(.fp-ban){padding-top:8px;padding-bottom:8px}.fp-ver{background:#a11f27}.fp-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:18px}.fp-acts button{border:0;border-radius:12px;background:#fff;color:#6d7f9a;padding:12px 4px;font:inherit}.fp-acts svg{display:block;margin:0 auto 4px}.fp svg.ic,.fp-acts svg,.fp-copy svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.fp-copy{display:flex;align-items:center;gap:10px}.fp-copy svg{width:17px;height:17px}.fp-al.ok{top:12px;left:auto;right:12px;transform:none;width:min(78vw,320px);padding:9px 16px;border-radius:3px;font-size:17px;background:rgba(67,154,75,.74)!important}"; document.head.appendChild(st);
   window.onAddMoney = function (d) { open(d.amount); };
 })();
