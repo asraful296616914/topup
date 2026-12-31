@@ -90,7 +90,7 @@ const TEXTS = [
   { id: 'playUrl', label: 'Google Play link', def: '', max: 300, url: true }
 ];
 
-function emptyCfg() { return { logo: null, ffBanner: null, banners: null, quick: null, images: null, prod: null, texts: null, homeCards: null, sections: null }; }
+function emptyCfg() { return { logo: null, ffBanner: null, banners: null, quick: null, images: null, prod: null, texts: null, homeCards: null, sections: null, ucHidden: null }; }
 let config = emptyCfg();
 function imgGet(c, k) { return (k === 'logo' || k === 'ffBanner') ? c[k] : ((c.images && c.images[k]) || null); }
 function imgSet(next, k, v) {
@@ -226,6 +226,7 @@ function loadLocal() {
       config.banners = b.length ? b : null;
     }
     if (j.quick) config.quick = sanitizeQuick(j.quick);
+    if (j.ucHidden === true) config.ucHidden = true;
     const secs = sanitizeSections(j.sections);
     config.sections = secs.length ? secs : null;
     if (Array.isArray(j.homeCards)) {
@@ -665,6 +666,11 @@ function applySiteConfig(html) {
       html = html.replace(ucHead, function () { return extra + ucHead; });
     }
   }
+  // অ্যাডমিন থেকে UID Checker বন্ধ রাখলে হোম পেজ থেকে সরিয়ে দাও
+  if (config.ucHidden) {
+    html = html.replace(/<div class="sec"><h2><em>UID CHECKER<\/em><\/h2><\/div>\s*<div class="grid">\s*<a class="card" href="#uid-checker"[\s\S]*?<\/a>\s*<\/div>/, '');
+    inj.push("function noUc(){ if(location.hash==='#uid-checker') location.replace('#'); } addEventListener('hashchange',noUc); addEventListener('load',noUc);");
+  }
   html = applyTexts(html, inj);
   if (inj.length) html = html.replace('window.ACCOUNT_CONFIG = window.ACCOUNT_CONFIG || {};', function (m) { return m + '\n' + inj.join('\n'); });
   const bodyEnd = html.lastIndexOf('</body>');
@@ -809,6 +815,7 @@ function currentView() {
     bannersCustom: !!config.banners,
     quick: config.quick || DEFAULT_QUICK,
     sections: config.sections || [],
+    ucHidden: !!config.ucHidden,
     homeCards: (config.homeCards || []).map(function (x) {
       const g = x.page || {};
       return { id: x.id, key: 'card:' + x.id, isCard: true, category: x.category, url: x.url, src: '/uploads/' + x.image,
@@ -915,6 +922,12 @@ async function handleApi(req, res, pathname) {
         if (v) T[id] = v; else delete T[id];
       });
       await commit(Object.assign({}, config, { texts: Object.keys(T).length ? T : null }), 'Update texts', [], []);
+      return sendJson(res, 200, currentView());
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/uc-toggle') {
+      const body = await readJson(req, 1024);
+      await commit(Object.assign({}, config, { ucHidden: body.hidden === true ? true : null }), 'Toggle UID Checker', [], []);
       return sendJson(res, 200, currentView());
     }
 

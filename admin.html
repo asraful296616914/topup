@@ -577,7 +577,7 @@ function drawSite(){
      sec('sec1')+'<div class="s-grid">'+top.map(pc).join('')+hcs('topup')+addTile('topup')+'</div>'+
      (state.cfg.sections||[]).map(function(s){return '<div class="ed s-sec"><i></i><h3>'+esc(s.title)+'</h3>'+pen('Edit section','s:'+s.id)+'</div><div class="s-grid">'+hcs(s.id)+addTile(s.id)+'</div>'}).join('')+
      '<button type="button" class="s-add s-addsec" data-edit="s:">'+icon('plus','width:22px;height:22px')+'<span>Add new section</span></button>'+
-     sec('sec2')+'<div class="s-grid">'+uc.map(pc).join('')+'</div>'+
+     sec('sec2')+'<button type="button" class="s-add s-addsec" id="ucTg"><span>UID Checker: '+(state.cfg.ucHidden?'⚪ OFF (লুকানো) — দেখাতে চাপুন':'🟢 ON (দেখাচ্ছে) — লুকাতে চাপুন')+'</span></button><div class="s-grid"'+(state.cfg.ucHidden?' style="opacity:.4"':'')+'>'+uc.map(pc).join('')+'</div>'+
      '<div class="s-sec"><i></i><h3>POPUP</h3></div>'+
      '<div class="ed"><div class="s-pop"><img src="'+esc(I.pop.src||I.pop.def)+'" alt=""><p>'+esc(tv('pop')).replace(/\n/g,'<br>')+'</p><span class="pcl">CLOSE</span></div>'+pen('Edit popup','pop',true)+'</div>'+
      '<div class="s-ft">'+
@@ -591,6 +591,12 @@ function drawSite(){
      '</div>'+
      '</div>';
   siteRoot.innerHTML=h;
+  var tg=siteRoot.querySelector('#ucTg');
+  if(tg)tg.onclick=async function(){
+    tg.disabled=true;
+    try{state.cfg=await api('/api/admin/uc-toggle',{hidden:!state.cfg.ucHidden});drawSite();toast(state.cfg.ucHidden?'UID Checker লুকানো হলো':'UID Checker চালু হলো','ok')}
+    catch(e){tg.disabled=false;toast(e.message,'err')}
+  };
   siteRoot.querySelectorAll('[data-edit]').forEach(function(b){
     b.onclick=function(){
       var k=b.dataset.edit;
